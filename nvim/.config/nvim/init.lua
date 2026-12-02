@@ -1,44 +1,86 @@
 -- Plugin manager
 require('config.lazy')
-require("lazy").setup("plugins")
+
+-- Editor
+vim.o.wrap = true
+vim.o.undofile = true
+-- Fold by syntax tree; buffers switch to language-server folds when available.
+vim.o.foldmethod = "expr"
+vim.o.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+vim.o.foldtext = ""
+vim.o.foldlevelstart = 99
+vim.opt.fillchars:append({ fold = " " })
+vim.o.linebreak = true   -- wrap long lines at word boundaries
+vim.o.breakindent = true -- keep indentation on wrapped lines
+
+vim.api.nvim_create_autocmd("TextYankPost", {
+    group = vim.api.nvim_create_augroup("ClipboardYank", { clear = true }),
+    desc = "Send plain yanks to the system clipboard history",
+    callback = function()
+        local event = vim.v.event
+        if event.operator == "y" and (event.regname == "" or event.regname == '"')
+            and not vim.tbl_contains(vim.opt.clipboard:get(), "unnamedplus")
+            and vim.fn.has("clipboard") == 1 then
+            vim.fn.setreg("+", event.regcontents, event.regtype)
+        end
+    end,
+})
+
+-- Reload files changed outside Neovim (e.g. by LLM agents)
+vim.o.autoread = true
+local function checktime()
+    if vim.fn.getcmdwintype() == "" and vim.api.nvim_get_mode().mode ~= "c" then
+        vim.cmd("silent! checktime")
+    end
+end
+vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold", "CursorHoldI" }, { callback = checktime })
+vim.uv.new_timer():start(750, 750, vim.schedule_wrap(checktime))
 
 -- Theme
 require("catppuccin").setup({
     flavour = "frappe", -- latte, frappe, macchiato, mocha
+    custom_highlights = function(colors)
+        return {
+            AiQuotaCodex = { fg = colors.teal },
+            AiQuotaClaude = { fg = colors.peach },
+            AgenticTitle = { fg = colors.base, bg = colors.lavender, bold = true },
+            AgenticDiffDeleteWord = { fg = colors.base, bg = colors.red, bold = true },
+            AgenticDiffAddWord = { fg = colors.base, bg = colors.green, bold = true },
+            AgenticStatusPending = { fg = colors.base, bg = colors.mauve },
+            AgenticStatusCompleted = { fg = colors.base, bg = colors.green },
+            AgenticStatusFailed = { fg = colors.base, bg = colors.red },
+            AgenticPermissionButtonAllow = { fg = colors.base, bg = colors.green, bold = true },
+            AgenticPermissionButtonReject = { fg = colors.base, bg = colors.red, bold = true },
+            AgenticPermissionButtonInactive = { fg = colors.text, bg = colors.surface0 },
+            AgenticSpinnerGenerating = { fg = colors.blue, bold = true },
+            AgenticSpinnerThinking = { fg = colors.mauve, bold = true },
+            AgenticSpinnerSearching = { fg = colors.yellow, bold = true },
+        }
+    end,
 })
 vim.cmd.colorscheme "catppuccin-nvim"
 
--- LSP Servers
-vim.lsp.enable('rust_analyzer')
+require("config.programming")
 
--- Telescope
-local builtin = require('telescope.builtin')
-vim.keymap.set('n', '<leader>ff', builtin.find_files, { desc = 'Telescope find files' })
-vim.keymap.set('n', '<leader>fg', builtin.live_grep, { desc = 'Telescope live grep' })
-vim.keymap.set('n', '<leader>fb', builtin.buffers, { desc = 'Telescope buffers' })
-vim.keymap.set('n', '<leader>fh', builtin.help_tags, { desc = 'Telescope help tags' })
-
--- Oil
-vim.keymap.set("n", "<leader>op", "<CMD>Oil<CR>", { desc = "Open parent directory" })
-
--- Yazi
-vim.keymap.set("n", "<leader>cw", "<CMD>Oil<CR>", { desc = "Open yazi at the current file" })
-vim.keymap.set("n", "<leader>cl", "<CMD>Oil<CR>", { desc = "Resume the last yazi session" })
+-- Agentic
+vim.keymap.set("n", "<leader>aa", function() require("agentic").toggle() end, { desc = "Toggle AI chat" })
+vim.keymap.set("n", "<leader>ac", function() require("agentic").switch_provider({ provider = "claude-agent-acp" }) end, { desc = "Switch to Claude" })
+vim.keymap.set("n", "<leader>ax", function() require("agentic").switch_provider({ provider = "codex-acp" }) end, { desc = "Switch to Codex" })
 
 -- Which key
 local wk = require("which-key")
 wk.add({
-  { "<leader>f", group = "file" },
+  { "<leader>f", group = "Find" },
   { "<leader>l", group = "lazy" },
-  { "<leader>c", group = "yazi" },
-  { "<leader>o", group = "oil" },
+  { "<leader>c", group = "Build and run" },
+  { "<leader>t", group = "Tools" },
+  { "<leader>T", group = "Test" },
+  { "<leader>a", group = "llm", mode = { "n", "x" } },
 
   -- Hide other keys, couldn't find a way to do it automatically in non-hackish way
-  { "<leader>a", hidden=true},
   { "<leader>A", hidden=true},
-  { "<leader>d", hidden=true},
+  { "<leader>d", group = "Debug" },
   { "<leader>D", hidden=true},
   { "<leader>J", hidden=true},
   { "<leader>?", hidden=true},
-  { "<leader>-", hidden=true},
 })

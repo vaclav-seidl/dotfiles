@@ -259,7 +259,7 @@ layout {
 // See the binds section below for more spawn examples.
 
 spawn-sh-at-startup "wayle shell"
-spawn-at-startup "clipse -listen"
+// Clipse history listeners run as systemd user services: clipse-watch@{clipboard,image,primary}
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"

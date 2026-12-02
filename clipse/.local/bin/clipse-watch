@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Feed Wayland clipboard changes into Clipse history.
+#   clipse-watch clipboard  – Ctrl+C clipboard (text)
+#   clipse-watch image      – Ctrl+C clipboard (PNG images)
+#   clipse-watch primary    – primary selection (select text, paste with middle click)
+#   clipse-watch store-primary – internal: called by wl-paste for each primary change
+set -euo pipefail
+
+case "${1:-}" in
+    clipboard) exec wl-paste --type text --watch clipse --wl-store ;;
+    image) exec wl-paste --type image/png --watch clipse --wl-store ;;
+    primary) exec wl-paste --primary --type text --watch "$0" store-primary ;;
+    store-primary)
+        # Apps update the primary selection continuously while text is being
+        # dragged over. Only store a selection once it has stopped changing.
+        offered=$(mktemp)
+        current=$(mktemp)
+        trap 'rm -f "$offered" "$current"' EXIT
+        cat > "$offered"
+        [[ -s "$offered" ]] || exit 0
+        sleep "${CLIPSE_PRIMARY_SETTLE:-0.7}"
+        # --no-newline returns the same raw bytes that wl-paste --watch passed in.
+        wl-paste --primary --type text --no-newline > "$current" 2>/dev/null || exit 0
+        if cmp -s "$offered" "$current"; then
+            clipse --wl-store < "$offered"
+        fi
+        ;;
+    *) echo "usage: clipse-watch clipboard|image|primary" >&2; exit 2 ;;
+esac
