@@ -1,6 +1,6 @@
 -- Run tests through a handler for each build system. Output goes to the shared
 -- build log (<leader>co) and failure locations to the quickfix list (<leader>ce).
-local targets = require("config.project-targets")
+local targets = require("user.project-targets")
 
 local M = {}
 local last = {}

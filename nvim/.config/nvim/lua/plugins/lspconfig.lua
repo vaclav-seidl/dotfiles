@@ -112,7 +112,7 @@ return {
             local rust_before_init = vim.lsp.config.rust_analyzer.before_init
             vim.lsp.config("rust_analyzer", {
                 before_init = function(params, config)
-                    require("config.project-targets").rust_analyzer_init(params, config)
+                    require("user.project-targets").rust_analyzer_init(params, config)
                     if rust_before_init then rust_before_init(params, config) end
                 end,
             })
@@ -137,10 +137,29 @@ return {
                             vim.wo[win][0].foldexpr = "v:lua.vim.lsp.foldexpr()"
                         end
                     end
+                    -- The built-in hover closes only on cursor movement and a second K enters it.
+                    local function close_hover()
+                        local win = vim.b[buf].lsp_floating_preview
+                        if win and vim.api.nvim_win_is_valid(win) then
+                            vim.api.nvim_win_close(win, true)
+                            return true
+                        end
+                    end
                     local mappings = {
-                        { "gd", vim.lsp.buf.definition, "Go to definition" },
-                        { "gD", vim.lsp.buf.declaration, "Go to declaration" },
-                        { "gri", function() require("snacks").picker.lsp_implementations() end, "Find implementations" },
+                        { "K", function()
+                            if not close_hover() then
+                                vim.lsp.buf.hover({ border = "rounded", max_width = 100, max_height = 30 })
+                            end
+                        end, "Toggle documentation" },
+                        { "<Esc>", function()
+                            if not close_hover() then vim.cmd.nohlsearch() end
+                        end, "Close documentation" },
+                        { "gd", function() Snacks.picker.lsp_definitions() end, "Go to definition" },
+                        { "gD", function() Snacks.picker.lsp_declarations() end, "Go to declaration" },
+                        { "grr", function() Snacks.picker.lsp_references() end, "Find references" },
+                        { "gri", function() Snacks.picker.lsp_implementations() end, "Find implementations" },
+                        { "grt", function() Snacks.picker.lsp_type_definitions() end, "Go to type definition" },
+                        { "<leader>ca", vim.lsp.buf.code_action, "Apply fix / code action" },
                         { "<leader>cf", function() vim.lsp.buf.format({ bufnr = buf, async = true }) end, "Format buffer" },
                     }
                     for _, mapping in ipairs(mappings) do
@@ -148,7 +167,7 @@ return {
                     end
                 end,
             })
-            require("config.diagnostics").setup()
+            require("user.diagnostics").setup()
             -- Servers return no hints while still indexing and do not always ask for
             -- a refresh afterwards. Re-request once loading finishes, only for
             -- buffers that are still empty, so existing hints do not flicker.
@@ -166,16 +185,22 @@ return {
                     end
                 end,
             })
-            vim.keymap.set("n", "<leader>th", function()
-                vim.g.inlay_hints = vim.g.inlay_hints == false
-                vim.lsp.inlay_hint.enable(vim.g.inlay_hints)
-                -- Buffers are enabled individually on attach, so update each one too.
-                for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-                    if vim.api.nvim_buf_is_loaded(buf) then
-                        vim.lsp.inlay_hint.enable(vim.g.inlay_hints, { bufnr = buf })
+            -- Runs during plugin init, before snacks is set up, so require it explicitly.
+            require("snacks").toggle.new({
+                id = "inlay_hints",
+                name = "Inlay Hints",
+                get = function() return vim.g.inlay_hints ~= false end,
+                set = function(state)
+                    vim.g.inlay_hints = state
+                    vim.lsp.inlay_hint.enable(state)
+                    -- Buffers are enabled individually on attach, so update each one too.
+                    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+                        if vim.api.nvim_buf_is_loaded(buf) then
+                            vim.lsp.inlay_hint.enable(state, { bufnr = buf })
+                        end
                     end
-                end
-            end, { desc = "Toggle inlay hints" })
+                end,
+            }):map("<leader>uh")
         end,
     },
     {

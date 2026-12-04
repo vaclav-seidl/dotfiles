@@ -5,11 +5,13 @@ return {
         "CMakeSelectConfigurePreset", "CMakeSelectBuildPreset", "CMakeSelectLaunchTarget", "CMakeSelectBuildTarget" },
     opts = {
         cmake_compile_commands_options = { action = "copy" },
+        -- Targets owning the current file are shown on demand (<leader>ci), not as virtual text.
+        cmake_virtual_text_support = false,
         cmake_executor = { name = "project-output", default_opts = { ["project-output"] = {} } },
     },
     dependencies = { "nvim-lua/plenary.nvim" },
     config = function(_, opts)
-        local output = require("config.build-output")
+        local output = require("user.build-output")
         require("cmake-tools.executors")["project-output"] = {
             run = function(command, _, env, args, cwd, _, on_exit)
                 output.start(cwd, vim.list_extend({ command }, args), { env = env, on_exit = on_exit })

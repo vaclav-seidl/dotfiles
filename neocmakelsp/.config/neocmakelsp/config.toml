@@ -1,0 +1,3 @@
+# Global neocmakelsp settings; a project's .neocmake.toml overrides them.
+# Effectively disables the C0301 "Line too long" lint (default limit is 80).
+line_max_words = 1000

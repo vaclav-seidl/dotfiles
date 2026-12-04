@@ -14,6 +14,7 @@ Use GNU Stow to link dotfiles
 - rofi
 - wayle
 - fish
+- git (global ignore file)
 - clipse (clipboard and primary selection history, via systemd user services)
 
 ## Includes scripts

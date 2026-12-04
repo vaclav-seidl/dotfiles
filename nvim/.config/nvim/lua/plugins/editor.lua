@@ -1,18 +1,5 @@
 return {
     {
-        "nvim-tree/nvim-tree.lua",
-        keys = {
-            { "<leader>tf", function()
-                require("nvim-tree.api").tree.toggle({ path = vim.fn.getcwd() })
-            end, desc = "Toggle file tree" },
-        },
-        opts = {
-            hijack_netrw = false,
-            hijack_directories = { enable = false },
-            view = { side = "left" },
-        },
-    },
-    {
         "nvim-mini/mini.pairs",
         event = "InsertEnter",
         opts = {},
@@ -57,8 +44,16 @@ return {
                 options = { theme = "catppuccin-nvim", icons_enabled = false },
                 sections = {
                     lualine_b = { "branch", "diff", "diagnostics" },
-                    lualine_c = { "filename", require("config.build-status").status },
-                    lualine_x = { require("config.ai-quota").status, "encoding", "fileformat", "filetype" },
+                    lualine_c = {
+                        "filename",
+                        -- Click for the full project info (also <leader>ci).
+                        { require("user.build-status").status, on_click = function() require("user.build-status").show() end },
+                    },
+                    lualine_x = {
+                        -- Click for every window, reset times and pace.
+                        { require("user.ai-quota").status, on_click = function() require("user.ai-quota").show() end },
+                        "encoding", "fileformat", "filetype",
+                    },
                 },
             }
         end,

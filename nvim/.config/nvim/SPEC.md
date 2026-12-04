@@ -5,19 +5,35 @@
 - **1.2** Use `lazy.nvim` for plugin management.
 - **1.3** Prefer native Neovim functionality over plugins.
 - **1.4** Pin plugin versions and update them only explicitly.
-- **1.5** Minimize dependencies.
+- **1.5** Minimize dependencies. When a plugin is needed, prefer a `snacks.nvim` module over a separate plugin; `snacks.nvim` is the default library for pickers, prompts, notifications, the explorer, the terminal and other UI.
 - **1.6** Start up in under 60 ms, measured with `nvim --startuptime`.
 - **1.7** Memory usage is secondary to features and startup time.
 - **1.8** Use a single configuration on Linux and Windows, with no hard-coded paths.
 - **1.9** Install language tools (servers, debug adapters, formatters) from within Neovim, the same way on both platforms, from a list declared in the config.
 - **1.10** Run `:checkhealth` after initial setup and when troubleshooting configuration or plugin issues. Review its warnings and errors to diagnose missing dependencies, unavailable tools, and configuration problems. Use `:checkhealth <name>` to rerun an individual check when available.
+- **1.11** Keep the code layout clear:
+    - `lua/plugins/` holds only `lazy.nvim` plugin specs.
+    - `lua/config/` holds only the `lazy.nvim` bootstrap (`lazy.lua`).
+    - `lua/user/` holds this configuration's own modules (build and run, project targets, tasks, tests, statusline segments, diagnostics). They are plain Lua modules, not plugins.
+    - Use neutral names; no personal names in paths.
+- **1.12** Keep per-project state (selected configurations and targets) in Neovim's data and state directories (`stdpath("data")`, `stdpath("state")`), never in the project. Project files that hold personal settings, such as `CMakeUserPresets.json`, are ignored by the global Git ignore file tracked in these dotfiles (`git/.config/git/ignore`).
 
 ## 2. Editor
-- **2.1** Use `which-key.nvim` to show available shortcuts. Prefer leader keys and group related shortcuts under a common prefix. Keep which-key descriptions and groups in sync when shortcuts are added, changed, or removed. Under Build and Run (`<leader>c`), use descriptions for the configuration and target pickers that apply across supported build systems.
+- **2.1** Use `which-key.nvim` to show available shortcuts. Prefer leader keys and group related shortcuts under a common prefix. Keep which-key descriptions and groups in sync when shortcuts are added, changed, or removed. Leader groups:
+    - `<leader>a` AI
+    - `<leader>c` Build and run
+    - `<leader>d` Debug
+    - `<leader>f` Find
+    - `<leader>g` Git
+    - `<leader>t` Tools
+    - `<leader>u` Toggle
+    - `<leader>T` Test
+
+  Under Build and Run, use descriptions for the configuration and target pickers that apply across supported build systems.
 - **2.2** `<leader>ff` opens a project-wide file search. Show the filename first and preserve its nearest parent directories when an overlong path is shortened. In Snacks, `F4` toggles the preview to give results more room.
 - **2.3** `<leader>fg` opens a project-wide text search.
 - **2.4** `<leader>fb` opens a list of open buffers.
-- **2.5** `<leader>tf` toggles a file tree in a left sidebar. Browse the project from its root, expand and collapse directories, and open files in the main editor. List the shortcut under Tools (`<leader>t`) in the shortcut popup.
+- **2.5** `<leader>tf` toggles the Snacks file explorer in a left sidebar, rooted at the project. Browse the project, expand and collapse directories, and open files in the main editor. Do not replace netrw. List the shortcut under Tools (`<leader>t`).
 - **2.6** Long lines wrap visually at word boundaries, and wrapped lines keep the indentation of their first line.
 - **2.7** Open files reload automatically within a second of being changed outside Neovim, unless they have unsaved changes.
 - **2.8** Use `mini.pairs` to insert matching closing characters when typing an opening quote, bracket, or parenthesis, and place the cursor between the pair. In Markdown, typing `**` also inserts a closing `**`, so `**|**` shows the cursor (`|`) ready for bold text.
@@ -27,13 +43,25 @@
 - **2.12** `<leader>tu` opens the Snacks undo picker under Tools in which-key. Browse edit branches, preview their changes, and select an undo state to restore it. Enable persistent undo so saved files retain their undo history across sessions.
 - **2.13** Support separate copies using Neovim's named registers. For example, yank a selection with `"ay` and another with `"by`, then paste them independently with `"ap` and `"bp`.
 
-- **2.14** Group these Snacks shortcuts under Find (`<leader>f`) in which-key:
-    - `<leader>fR` resumes the last picker with its query.
-    - `<leader>fu` finds text usages of the word under the cursor across the project.
-    - `<leader>fd` browses diagnostics across the workspace.
-    - `<leader>fs` finds language-server symbols in the current file.
-    - `<leader>fq` browses the current quickfix list, including build errors.
-    - `<leader>fh` browses the current file's Git history.
+- **2.14** Group these Snacks pickers under Find (`<leader>f`) in which-key:
+
+    | Key | Picker |
+    |---|---|
+    | `<leader>fr` | recent files |
+    | `<leader>fp` | projects; switches the working directory to the chosen project |
+    | `<leader>fu` | text usages of the word under the cursor across the project |
+    | `<leader>fd` | diagnostics across the workspace |
+    | `<leader>fs` | language-server symbols in the current file |
+    | `<leader>fS` | language-server symbols in the workspace; from a buffer without a suitable server (explorer, chat, terminal), it uses a visible window that has one |
+    | `<leader>fq` | the current quickfix list (see 9.9 for how builds use it) |
+    | `<leader>fn` | notification history |
+    | `<leader>fk` | keymaps |
+    | `<leader>fH` | help pages |
+    | `<leader>fc` | commands |
+    | `<leader>f:` | command history |
+    | `<leader>fj` | the jump list |
+    | `<leader>fm` | marks |
+    | `<leader>f"` | registers |
 
 - **2.15** Integrate paste history through Neovim's system clipboard register (`+`) using the same configuration on Linux and Windows. Each plain yank (`y` or `yy`) updates the system clipboard when a provider is available, so the desktop clipboard manager can retain successive yanks. Preserve normal `p` behavior and explicit register operations.
     - **Linux (Wayland/Niri)**. Use the `wl-clipboard` provider (`wl-copy` and `wl-paste`) and start `clipse -listen` in the desktop session. Open Clipse with `Mod+V`, select an older entry, then paste it in Neovim with `"+p`.
@@ -41,6 +69,35 @@
     - **Verification**. Run `:checkhealth vim.provider` to check clipboard support. Yank two different lines in succession and verify that both appear in the desktop history and each can be pasted back into Neovim.
 - **2.16** Fold code by syntax structure using Tree-sitter, and switch to the language server's folding ranges when the server provides them. Open files with all folds expanded, and keep the folded line's syntax highlighting. Use Neovim's standard fold commands (`za`, `zc`, `zo`, `zM`, `zR`).
 - **2.17** `<leader>tt` and `Ctrl+/` toggle a terminal in a bottom split, started in the project root. The terminal keeps running while hidden, and `Ctrl+/` also closes it from inside the terminal.
+- **2.18** Group Snacks toggles under Toggle (`<leader>u`). Each toggle shows its new state in a notification:
+
+    | Key | Toggle |
+    |---|---|
+    | `<leader>ux` | diagnostics |
+    | `<leader>uh` | inlay hints |
+    | `<leader>uw` | wrap |
+    | `<leader>us` | spelling |
+    | `<leader>ur` | reference highlighting |
+    | `<leader>ui` | indent guides |
+    | `<leader>ul` | line numbers |
+    | `<leader>uL` | relative line numbers |
+    | `<leader>uc` | conceal |
+    | `<leader>uT` | Tree-sitter highlighting |
+    | `<leader>ub` | dark/light background |
+    | `<leader>uD` | dim inactive code |
+    | `<leader>uz` | zen mode |
+    | `<leader>uZ` | zoom |
+
+  `<leader>un` dismisses all notifications.
+
+- **2.19** Use Snacks for these editor features:
+    - **Prompts and choices.** Snacks provides `vim.ui.input` and `vim.ui.select`, so every prompt and choice uses Snacks windows.
+    - **Notifications.** Snacks shows notifications. `<leader>fn` browses their history.
+    - **Code display.** Snacks draws indent guides, highlights references to the word under the cursor (`]]` and `[[` jump between them), draws the status column, and shows images inline.
+    - **Large files.** Large files open without heavy features (bigfile and quickfile).
+    - **Scratch buffers.** `<leader>t.` toggles a scratch buffer and `<leader>tS` picks one.
+    - **File rename.** `<leader>cR` renames the current file and lets language servers update imports.
+    - **Start screen.** Opening Neovim without files shows the Snacks dashboard. It offers shortcuts to find a file, recent files, grep, projects, a new file, the config, Lazy and quit, and lists recent files in the current directory, recent projects, and the startup time.
 
 ## 3. Language Support
 - **3.1** Supported languages: C++, C#, Rust, TypeScript, QML, CMake, Lua.
@@ -48,48 +105,97 @@
 - **3.3** For every language in 3.1, in a project opened at its root:
     - **3.3.1** Syntax highlighting.
     - **3.3.2** Code completion while typing, using `blink.cmp` with language-server, path, snippet and buffer sources. Show documentation for the selected item and signature help while typing arguments. `Enter` accepts the selected item and `Ctrl+E` dismisses the menu.
-    - **3.3.3** Use `gd` for definition and `gD` for declaration where the language server supports it. Use `gri` to jump to a single implementation or open a Snacks picker when multiple implementations exist. Use `Ctrl+O` to return to the previous location.
-    - **3.3.4** Find all usages of a symbol.
-    - **3.3.5** Show documentation for the symbol under the cursor.
-    - **3.3.6** Rename a symbol across the project.
+    - **3.3.3** Navigate with Snacks pickers. Each one jumps directly when there is a single result. `Ctrl+O` returns to the previous location.
+
+        | Key | Jumps to |
+        |---|---|
+        | `gd` | definition |
+        | `gD` | declaration, where the language server supports it |
+        | `gri` | implementations |
+        | `grt` | type definition |
+
+    - **3.3.4** `grr` finds all usages of a symbol in a Snacks picker.
+    - **3.3.5** `K` shows documentation for the symbol under the cursor in a rounded popup of at most 100×30. Pressing `K` again or `Esc` closes it without entering it, and moving the cursor or typing also closes it. `Ctrl+W w` enters the popup to scroll. When no popup is open, `Esc` clears search highlighting.
+    - **3.3.6** Rename a symbol across the project (`grn`).
     - **3.3.7** Show diagnostic messages under the affected line, wrapped to fit the editor window. Keep severity colors and gutter signs. Do not underline the affected code.
-    - **3.3.8** Format the current buffer on demand. Do not format on save.
-    - **3.3.9** Show inlay hints (parameter names and inferred types) where the language server supports them. `<leader>th` toggles them for all buffers.
+    - **3.3.8** `<leader>cf` formats the current buffer on demand. Do not format on save.
+    - **3.3.9** Show inlay hints (parameter names and inferred types) where the language server supports them. `<leader>uh` toggles them for all buffers.
+    - **3.3.10** `<leader>ca` (or the built-in `gra`) applies code actions and fixes offered by the language server, such as clangd's "fix available" diagnostics.
 - **3.4** Qt: C++ navigation resolves Qt headers; QML navigation resolves the project's own QML modules.
 - **3.5** Angular: completion, navigation and diagnostics also work inside component templates.
 - **3.6** Avalonia: `.axaml` files get XML highlighting, completion and validation.
 - **3.7** Debugging, for C++, Rust and .NET executables and TypeScript (Node and browser): breakpoints, stepping, variable inspection and call stack.
+    - **3.7.1** `<leader>dc` continues a running debug session. Without one, it saves files and builds the selected target and configuration (CMake, Cargo, .NET). The debugger starts only if the build succeeds. The program prompt is pre-filled with the executable or assembly just built.
+    - **3.7.2** npm projects and files outside a supported project skip the build and start the debugger directly.
 - **3.8** CMake projects:
-    - **3.8.1** Save multiple named configurations per project (e.g. Debug, Release) and switch between them.
-    - **3.8.2** Build the selected configuration from within Neovim.
-    - **3.8.3** Navigation and diagnostics follow the selected configuration.
+    - **3.8.1** Save multiple named configurations ("profiles") per project and switch between them, as in CLion. A profile is a visible configure preset in `CMakeUserPresets.json`, plus the first build preset that points at it (for options such as parallel jobs).
+    - **3.8.2** Profiles are written by hand or by an agent; Neovim provides no editor for them. A typical file has a hidden base preset with shared settings (generator, compilers, cache variables) and one configure and build preset per profile, with build directories under `build/`. Without presets, the configuration picker falls back to CMake build types.
+    - **3.8.3** Build the selected profile from within Neovim. If the project has presets but none is selected yet, ask for a profile first.
+    - **3.8.4** Navigation and diagnostics follow the selected profile.
+    - **3.8.5** Toolchains (switching compilers and kits) are not supported yet.
+    - **3.8.6** Do not draw CMake target names over the editor (cmake-tools' virtual text). The targets that contain the current file are listed in the project info instead (9.15).
 
 ## 4. Git
-- **4.1** `<leader>tg` opens `lazygit`.
+- **4.1** Group Git shortcuts under Git (`<leader>g`):
+
+    | Key | Action |
+    |---|---|
+    | `<leader>gg` | Snacks lazygit |
+    | `<leader>gs` | status picker |
+    | `<leader>gl` | log picker |
+    | `<leader>gf` | the current file's history |
+    | `<leader>gb` | blame for the current line |
+    | `<leader>gB` | open the file or selection on GitHub |
+    | `<leader>gd` | changed hunks |
+    | `<leader>gS` | stashes |
+    | `<leader>gr` | switch branch |
+    | `<leader>gi` | GitHub issues; needs `gh` logged in |
+    | `<leader>gp` | GitHub pull requests; needs `gh` logged in |
 
 ## 5. Review
-- **5.1** Show a diff of all changed files in the project root against the last commit.
+- **5.1** Review changes against the last commit in lazygit (`<leader>gg`), where hunks and lines can also be staged. `<leader>gd` jumps to individual changed hunks.
 
 ## 6. LLM
 - **6.1** Supported agents: Codex and Claude, both running locally without an API key.
 - **6.2** `<leader>aa` toggles a chat window on the right.
-- **6.3** `<leader>a` followed by the agent's letter switches agents: `c` for Claude, `x` for Codex.
+- **6.3** Group chat shortcuts under AI (`<leader>a`). `<leader>a` followed by the agent's letter switches agents: `c` for Claude, `x` for Codex.
 - **6.4** Allow switching the model.
 - **6.5** Allow switching the reasoning effort.
 - **6.6** Render Markdown in the chat output. Use `<leader>al` to switch between the right sidebar and a wide bottom layout for tables that need more room. Refresh the Markdown preview when the chat window is resized.
 - **6.7** The chat window follows the editor's color scheme.
+- **6.8** In the prompt, `Enter` sends the message (insert and normal mode) and `Shift+Enter` inserts a new line.
+- **6.9** Context and session shortcuts:
+
+    | Key | Action |
+    |---|---|
+    | `<leader>as` | add the selection (visual mode) or the current file to the chat |
+    | `<leader>ad` | add the current line's diagnostics |
+    | `<leader>aD` | add the whole buffer's diagnostics |
+    | `<leader>ai` | paste an image |
+    | `<leader>an` | new session |
+    | `<leader>aS` | pick a session |
+    | `<leader>ar` | restore the last session |
+    | `<leader>ak` | stop generating |
+    | `<leader>aq` | show AI usage limits (7.3) |
 
 ## 7. Status Bar
 - **7.1** Use `lualine.nvim` for a colorful but unobtrusive statusline. Use the editor's color scheme and disable animations.
 - **7.2** Show the current git branch.
-- **7.3** Show the remaining usage limits of the LLM agents. Where this information is not available (e.g. on Windows), the segment is hidden without errors.
-- **7.4** Show the active build system with the selected configuration and project or target, such as `CMake · Release · server` or `Cargo · dev · app/cli`. Update the segment when a selection changes. Omit any part that is not selected, and hide the segment when Neovim is not at a supported project root. Do not load build plugins at startup to compute it.
+- **7.3** Show how much of each LLM agent's 5-hour usage limit has been used (e.g. `Codex 5h 0%  Claude 5h 14%`). `<leader>aq` or clicking the segment shows a Snacks notification with every window (5-hour and 7-day), reset times, pace and reset credits; it is a warning from 75% used and an error from 90%. Like the project info (9.15), it stays until dismissed: the same key or click closes it. Where this information is not available (e.g. on Windows), the segment is hidden without errors.
+- **7.4** Show the active build system with the selected configuration and project or target, such as `CMake · Release · server` or `Cargo · dev · app/cli`. Update the segment when a selection changes. Omit any part that is not selected, and hide the segment when Neovim is not at a supported project root. Do not load build plugins at startup to compute it. `<leader>ci` or clicking the segment shows a Snacks notification with the project details (9.15).
+- **7.5** While a build, test or task runs, append a spinner and its progress to the segment. Show the first of these that is available:
+    - Ninja-style steps with a percentage, such as `412/1380 29%`.
+    - A percentage, from Make's `[ 30%]` or the terminal progress sequence (OSC 9;4) that `dotnet` sends.
+    - The latest output line, truncated.
+    - The operation name.
+
+  Escape `%` so the statusline never fails to render.
 
 ## 8. Tools
-- **8.1** Plugins: `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `blink.cmp`.
+- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.pairs`, `todo-comments.nvim`.
 - **8.2** C++: `clangd`, `codelldb`.
 - **8.3** QML: `qmlls`.
-- **8.4** CMake: `neocmakelsp`.
+- **8.4** CMake: `neocmakelsp`. Its global settings live in `~/.config/neocmakelsp/config.toml`, tracked in these dotfiles; a project's `.neocmake.toml` overrides them. Raise `line_max_words` to effectively disable the line-length lint (C0301).
 - **8.5** C#: Roslyn, `netcoredbg`.
 - **8.6** Avalonia: `lemminx`.
 - **8.7** Rust: `rust-analyzer`, `codelldb`, and the Tree-sitter TOML parser for Cargo profile discovery.
@@ -100,13 +206,49 @@
 ## 9. Programming
 - **9.1** Group build and run shortcuts under `<leader>c` in the shortcut popup. Move any existing file-navigation shortcuts under that prefix to the file-navigation group.
 - **9.2** `<leader>cb` builds the current project. When a target or project and configuration can be selected, use both selections for the build.
-- **9.3** `<leader>cc` builds the current project, then runs the selected executable if the build succeeds. Show program output in a Neovim terminal.
+- **9.3** `<leader>cc` builds the current project, then runs the selected executable if the build succeeds. Show program output in a Neovim terminal, which accepts keyboard input.
 - **9.4** `<leader>cr` runs the previously built executable for the selected target and configuration.
-- **9.5** `<leader>cs` opens a configuration picker for the active build system. List saved CMake configurations, C# configurations from the solution (`.sln` or `.slnx`) or standalone `.csproj`, and Cargo profiles (`dev`, `release`, and any custom profiles defined at the workspace root). The selected configuration applies to build, run, navigation, and diagnostics. Honor solution-to-project configuration mappings for C#.
+- **9.5** `<leader>cs` opens a configuration picker for the active build system. List CMake profiles (3.8), C# configurations from the solution (`.sln` or `.slnx`) or standalone `.csproj`, and Cargo profiles (`dev`, `release`, and any custom profiles defined at the workspace root). The selected configuration applies to build, run, navigation, and diagnostics. Honor solution-to-project configuration mappings for C#.
 - **9.6** `<leader>ct` opens a picker for what to build. List CMake targets, C# projects in the solution, or Cargo targets identified by workspace package and target name. A standalone C# project is selected automatically. Use the selection with the active configuration for subsequent builds and runs. Libraries can be built, and run commands require an executable target or project.
-- **9.7** Run commands from the project root and make build errors navigable through the quickfix list.
+- **9.7** Run commands from the project root. Builds, cleans, tests and tasks run as `overseer.nvim` tasks in the background, one at a time per project, and report the result in a notification. Cargo builds show readable output; a quick second pass with `--message-format=json` afterwards finds the built executables.
 - **9.8** Use `snacks.nvim` picker windows for `<leader>cs` and `<leader>ct` across supported build systems. Show the active selection when opening either picker.
-- **9.9** Use the same output shortcuts under Build and Run (`<leader>c`) for every supported build system. `<leader>co` opens the latest build log for the project, including output from successful builds. `<leader>ce` uses Snacks to search and jump to compiler errors and warnings. Use `]q` and `[q` to move through those quickfix entries. `<leader>cl` reopens the most recent run terminal after its window is closed.
-- **9.10** `<leader>cx` cleans generated build artifacts through a handler for the active build system. Use the selected configuration and project or package where the build system supports that scope. CMake cleans the active build directory and configuration, Cargo cleans the active profile and selected package, .NET uses `dotnet clean`, and npm runs the project's `clean` script when defined. Show the result in the shared build log and report when no clean handler is available.
+- **9.9** Build output and errors work the same way for every supported build system:
+    - **On failure.** The output panel opens only when a build fails. If the output contains error locations in project files, the quickfix list opens instead.
+    - **Quickfix.** Each project keeps one quickfix list that every run reuses. A run with errors replaces it and makes it current. A clean run empties it without adding a list or switching away from another list, such as grep results.
+    - **Output shortcuts.** `<leader>co` opens the latest output for the project, including output from successful builds. `<leader>ce` searches and jumps to the last build's errors and warnings with Snacks; when there are none, it opens the output instead. `]q` and `[q` move through quickfix entries. `<leader>cl` reopens the most recent run terminal after its window is closed.
+    - **Output panel.** The panel docks at the bottom: the task list on the left, the output on the right. `q`, `Esc` (normal mode) or `:q` in either window closes the whole panel.
+- **9.10** `<leader>cx` cleans generated build artifacts through a handler for the active build system. Use the selected configuration and project or package where the build system supports that scope. CMake cleans the active build directory and configuration, Cargo cleans the active profile and selected package, .NET uses `dotnet clean`, and npm runs the project's `clean` script when defined. Show the result in the shared build output and report when no clean handler is available.
 - **9.11** Save all modified file-backed buffers before building, running, testing, or starting a debugger. If a file cannot be saved, report the failure and stop the action. Leave unnamed and scratch buffers open.
-- **9.12** Group test shortcuts under Test (`<leader>T`) in which-key. `<leader>Ta` runs all tests, `<leader>Tn` runs the test nearest the cursor (or its enclosing class, module, or suite), and `<leader>Tl` reruns the last test request. Use a test handler for each build system: CMake builds and then runs CTest with the active configuration, Cargo runs `cargo test` with the selected package and profile, .NET runs `dotnet test` for the project that owns the current file, and npm runs the `test` script. Show the output in the shared build log and add failure locations to the quickfix list.
+- **9.12** Group test shortcuts under Test (`<leader>T`) in which-key. `<leader>Ta` runs all tests, `<leader>Tn` runs the test nearest the cursor (or its enclosing class, module, or suite), and `<leader>Tl` reruns the last test request. Use a test handler for each build system: CMake builds and then runs CTest with the active configuration, Cargo runs `cargo test` with the selected package and profile, .NET runs `dotnet test` for the project that owns the current file, and npm runs the `test` script. Show the output in the shared build output and add failure locations to the quickfix list.
+- **9.13** `<leader>cp` opens one task picker for the project:
+    - **Project scripts.** The picker lists runnable files at the top level of the project's `scripts/` folder (subfolders are ignored), filtered for the current platform:
+
+        | Script | Linux | Windows |
+        |---|---|---|
+        | `.sh` | `bash` | not listed |
+        | `.py` | `python3` | `python` |
+        | `.ps1` | `pwsh`, when installed | `pwsh`, or Windows PowerShell |
+        | `.cmd` / `.bat` | not listed | `cmd /c` |
+        | executable without extension | run directly | not listed |
+
+    - **Detected tasks.** The picker also lists the tasks `overseer.nvim` detects: npm scripts, Makefile and justfile targets, VS Code `tasks.json`, Cargo commands, and others.
+    - **Arguments.** A script asks for arguments in a Snacks prompt, pre-filled with the last ones used for it in this session. Quoted groups stay one argument; an empty answer runs without arguments; `Esc` cancels.
+    - **Output.** A task runs like a build (9.7, 9.9, 7.5), except that the output panel opens as soon as it starts, without taking the cursor. To type input into a running task, enter its output window and press `i`.
+- **9.14** `<leader>c.` reruns the last build, test, script or task for the project: the exact same command with the same arguments, including the follow-up step of build-and-run. Script arguments and the rerun history are kept in memory only and reset when Neovim restarts.
+
+- **9.15** `<leader>ci` toggles the project info in a Snacks notification that stays until dismissed (`<leader>ci` again, or `<leader>un` to dismiss all notifications):
+    - The build system and project root.
+    - The selected configuration and target.
+    - For CMake: the build directory, the selected executable, and the targets that contain the current file.
+    - The latest build, test or task, with its status and the number of error locations.
+
+## 10. Planned
+Not implemented yet, in suggested order:
+- **10.1** Show Git changes in the gutter, and stage or revert a hunk in place (`gitsigns.nvim` or `mini.diff`).
+- **10.2** Restore a project's open files and layout when reopening it (project sessions).
+- **10.3** Formatters per language (`conform.nvim`), still on demand only, per 3.3.8.
+- **10.4** A test explorer with per-test results and running or debugging a single test from the gutter (`neotest`).
+- **10.5** Saved run configurations per target: arguments, environment, and working directory.
+- **10.6** Debugger polish: conditional breakpoints and logpoints, breakpoints kept across restarts, inline variable values.
+- **10.7** A symbol outline sidebar.
+- **10.8** CMake toolchains (3.8.5).

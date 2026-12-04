@@ -1,6 +1,6 @@
-local targets = require("config.project-targets")
+local targets = require("user.project-targets")
 
-local output = require("config.build-output")
+local output = require("user.build-output")
 local notify = output.warn
 
 local function command_args(command)
@@ -21,6 +21,12 @@ local function terminal(command, root, env)
     else
         output.record_run(root, buf)
     end
+end
+
+-- Start the debugger, pre-filling its program prompt with the executable just built.
+local function debug(program)
+    vim.g.debug_program = program
+    require("dap").continue()
 end
 
 local commands = {
@@ -92,7 +98,7 @@ local function build(root, command, opts)
     output.start(root, command, {
         spawn = command_args(command),
         env = opts.env,
-        on_output = opts.on_output,
+        operation = operation,
         on_exit = function(code)
             if code ~= 0 then
                 notify(operation .. " failed for " .. root)
@@ -151,26 +157,49 @@ local function cmake_action(action, root)
 
     local presets = require("cmake-tools.presets")
     local project_presets = presets.exists(root) and presets:parse(root) or nil
-    -- cmake-tools includes a synthetic "None" entry even without build presets.
-    local has_build_presets = project_presets and #project_presets:get_build_preset_names({}) > 1
+
+    -- A profile is a visible configure preset, plus the first build preset that points at it.
+    local function select_profile(name)
+        local preset = project_presets:get_configure_preset(name)
+        config.configure_preset = name
+        config.build_type = preset:get_build_type()
+        config.build_preset = nil
+        for _, build_preset in ipairs(project_presets.buildPresets or {}) do
+            if build_preset.configurePreset == name then
+                config.build_preset = build_preset.name
+                break
+            end
+        end
+    end
+
+    local function pick_profile(on_choice)
+        local entries = {}
+        for _, name in ipairs(project_presets:get_configure_preset_names()) do
+            local preset = project_presets:get_configure_preset(name)
+            entries[#entries + 1] = { id = name, label = preset.displayName or name }
+        end
+        targets.pick("CMake Profiles", entries, cmake.get_configure_preset(), function(profile)
+            if vim.uv.cwd() ~= root then return end
+            select_profile(profile.id)
+            on_choice()
+        end)
+    end
 
     local function build_selected(on_success)
         local target = selected_target()
-        if project_presets and not has_build_presets then
-            local function build_configured()
-                local command = { "cmake", "--build", tostring(cmake.get_build_directory()) }
-                local configuration = cmake.get_build_type()
-                if configuration then vim.list_extend(command, { "--config", configuration }) end
-                if target then vim.list_extend(command, { "--target", target }) end
-                build(root, command, { on_success = on_success, env = cmake.get_build_environment() })
-            end
-            if cmake.get_configure_preset() then
-                build_configured()
-            else
+        if project_presets and not cmake.get_configure_preset() then
+            return pick_profile(function()
                 cmake.generate({}, function(result)
-                    if result:is_ok() then build_configured() end
+                    if result:is_ok() then build_selected(on_success) end
                 end)
-            end
+            end)
+        end
+        if project_presets and not cmake.get_build_preset() then
+            local command = { "cmake", "--build", tostring(cmake.get_build_directory()) }
+            local configuration = cmake.get_build_type()
+            if configuration then vim.list_extend(command, { "--config", configuration }) end
+            if target then vim.list_extend(command, { "--target", target }) end
+            build(root, command, { on_success = on_success, env = cmake.get_build_environment() })
         else
             cmake.build({ target = target }, function(result)
                 if target then config.build_target = { target } end
@@ -190,14 +219,19 @@ local function cmake_action(action, root)
         local configuration = cmake.get_build_type()
         if configuration then vim.list_extend(command, { "--config", configuration }) end
         build(root, command, { operation = "Clean", env = cmake.get_build_environment() })
-    elseif action == "build_run" then
+    elseif action == "build_run" or action == "build_debug" then
+        local after = action == "build_run" and run or function()
+            select_launch_target(selected_target())
+            local path = config.launch_target and cmake.get_launch_target_path()
+            debug(type(path) == "string" and path or nil)
+        end
         if selected_target() then
-            build_selected(run)
+            build_selected(after)
         else
             cmake.select_launch_target(true, function(result)
                 if result:is_ok() then
                     config.build_target = { result.data }
-                    build_selected(run)
+                    build_selected(after)
                 end
             end)
         end
@@ -205,17 +239,15 @@ local function cmake_action(action, root)
         run()
     elseif action == "configuration" then
         local function regenerate(selection)
-            if not selection:is_ok() then return end
+            if selection and not selection:is_ok() then return end
             cmake.generate({}, function(result)
                 if result:is_ok() and #vim.lsp.get_clients({ name = "qmlls" }) > 0 then
                     vim.cmd.lsp({ args = { "restart", "qmlls" } })
                 end
             end)
         end
-        if has_build_presets then
-            cmake.select_build_preset(regenerate)
-        elseif project_presets then
-            cmake.select_configure_preset(regenerate)
+        if project_presets then
+            pick_profile(regenerate)
         else
             cmake.select_build_type(regenerate)
         end
@@ -279,9 +311,9 @@ end
 local function action(kind)
     local root = vim.uv.cwd()
     local test = kind:match("^test_(.+)")
-    local save = test or kind == "build" or kind == "build_run" or kind == "run"
+    local save = test or kind == "build" or kind == "build_run" or kind == "build_debug" or kind == "run"
     local was_running = output.running(root)
-    if save and not require("config.save-buffers")() then return end
+    if save and not require("user.save-buffers")() then return end
     local is_cmake = vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) == 1
     -- Saving a CMake file can start an automatic configure job.
     if is_cmake and save and not was_running and output.after_success(root, function()
@@ -290,10 +322,11 @@ local function action(kind)
     if test then
         local tool = targets.tool(root)
         if not tool then return notify("Open Neovim at a CMake, Cargo, .NET, or npm project root") end
-        return require("config.tests").run(test, root, tool, build, notify)
+        return require("user.tests").run(test, root, tool, build, notify)
     end
     if is_cmake then return cmake_action(kind, root) end
     local command = project(root)
+    if kind == "build_debug" and (not command or command[1] == "npm") then return debug() end
     if not command then return notify("Open Neovim at a CMake, Cargo, .NET, or npm project root") end
     local tool = command[1]
     if kind == "configuration" then
@@ -313,26 +346,48 @@ local function action(kind)
         if not clean_command then return notify(message) end
         return build(root, clean_command, { operation = "Clean" })
     end
-    local on_output
+    local after_build
     local function run() run_project(root, tool) end
+    local function debug_built() debug() end
     if target and tool == "dotnet" then
         command[#command + 1] = target.id
         run = function() run_dotnet(root, target) end
+        debug_built = function()
+            targets.capture(root, { "dotnet", "msbuild", target.id, "-nologo", "-getProperty:TargetPath" },
+                function(path) debug(vim.trim(path)) end)
+        end
     elseif tool == "cargo" then
         local profile = targets.cargo_profile(root)
         if target then
             vim.list_extend(command, { "--package", target.package, target.flag })
             if target.flag ~= "--lib" then command[#command + 1] = target.name end
         end
-        vim.list_extend(command, { "--profile", profile, "--message-format=json", "--color", "never" })
+        vim.list_extend(command, { "--profile", profile })
         run = function() run_cargo(root, target, profile) end
-        on_output = function(result) return targets.cargo_output(root, target, profile, result) end
+        debug_built = function()
+            local paths = vim.tbl_filter(function(path) return vim.fn.executable(path) == 1 end,
+                targets.cargo_executables(root, target, profile) or {})
+            debug(paths[1])
+        end
+        -- The build shows readable output; a second, near-instant JSON pass lists the executables.
+        after_build = function(done)
+            local json = vim.list_extend(vim.deepcopy(command), { "--message-format=json" })
+            targets.capture(root, json, function(stdout)
+                targets.cargo_output(root, target, profile, { stdout = stdout, code = 0 })
+                done()
+            end)
+        end
     end
 
     if kind == "run" then
         run()
     else
-        build(root, command, { on_success = kind == "build_run" and run or nil, on_output = on_output })
+        local on_success = (kind == "build_run" and run) or (kind == "build_debug" and debug_built) or nil
+        if after_build then
+            local next_step = on_success or function() vim.notify("Build succeeded") end
+            on_success = function() after_build(next_step) end
+        end
+        build(root, command, { on_success = on_success })
     end
 end
 
@@ -340,6 +395,8 @@ for _, mapping in ipairs({
     { "o", output.log, "Show last build output" },
     { "e", output.errors, "Find build errors and warnings" },
     { "l", output.run_log, "Show last run output" },
+    { ".", output.rerun, "Rerun last build, test or task" },
+    { "i", function() require("user.build-status").show() end, "Show project info" },
 }) do
     vim.keymap.set("n", "<leader>c" .. mapping[1], function()
         mapping[2](vim.uv.cwd())
@@ -364,3 +421,8 @@ for _, mapping in ipairs({
 }) do
     vim.keymap.set("n", "<leader>T" .. mapping[1], function() action(mapping[2]) end, { desc = mapping[3] })
 end
+
+return {
+    --- Build the selected target, then start debugging it.
+    debug = function() action("build_debug") end,
+}

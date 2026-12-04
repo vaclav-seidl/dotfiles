@@ -4,8 +4,13 @@ return {
         dependencies = { "mason.nvim" },
         keys = {
             { "<leader>dc", function()
-                if require("config.save-buffers")() then require("dap").continue() end
-            end, desc = "Start or continue debugging" },
+                -- A new session builds the selected target first; a running one just continues.
+                if require("dap").session() then
+                    require("dap").continue()
+                else
+                    require("user.programming").debug()
+                end
+            end, desc = "Build and debug, or continue" },
             { "<leader>db", function() require("dap").toggle_breakpoint() end, desc = "Toggle breakpoint" },
             { "<leader>dn", function() require("dap").step_over() end, desc = "Step over" },
             { "<leader>di", function() require("dap").step_into() end, desc = "Step into" },
@@ -15,7 +20,7 @@ return {
         config = function()
             local dap = require("dap")
             dap.listeners.on_config.save_buffers = function(config)
-                if require("config.save-buffers")() then return config end
+                if require("user.save-buffers")() then return config end
                 return vim.tbl_extend("force", config, { save_failed = dap.ABORT })
             end
             local packages = vim.fs.joinpath(vim.env.MASON, "packages")
@@ -48,9 +53,11 @@ return {
 
             local function executable(extension)
                 return function()
-                    local cwd = vim.fn.getcwd()
+                    -- Pre-filled with the executable just built by <leader>dc, when known.
+                    local default = vim.g.debug_program or (vim.fn.getcwd() .. "/")
+                    vim.g.debug_program = nil
                     return coroutine.create(function(co)
-                        vim.ui.input({ prompt = "Program to debug: ", default = cwd .. "/", completion = "file" },
+                        vim.ui.input({ prompt = "Program to debug: ", default = default, completion = "file" },
                             function(path)
                                 if path and path ~= "" and vim.fn.filereadable(path) == 1
                                     and (not extension or vim.endswith(path, extension)) then

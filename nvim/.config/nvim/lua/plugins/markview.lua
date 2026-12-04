@@ -3,6 +3,7 @@ return {
     ft = { "markdown", "quarto", "rmd", "typst", "asciidoc", "AgenticChat" },
     config = function(_, opts)
         require("markview").setup(opts)
+        require("user.wide-tables").setup()
         local state = require("markview.state")
         local actions = require("markview.actions")
         vim.api.nvim_create_autocmd("WinResized", {

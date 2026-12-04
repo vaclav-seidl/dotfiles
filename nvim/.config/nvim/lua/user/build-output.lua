@@ -1,0 +1,273 @@
+-- Builds run as overseer tasks: live output in a terminal buffer, progress in the
+-- statusline, and errors parsed into the quickfix list when the task finishes.
+local M = {}
+local builds = {}
+local runs = {}
+
+function M.warn(message)
+    vim.notify(message, vim.log.levels.WARN, { title = "Build and run" })
+end
+
+local function show(buf)
+    local win = vim.fn.bufwinid(buf)
+    if win ~= -1 then
+        vim.api.nvim_set_current_win(win)
+    else
+        vim.cmd("botright sbuffer " .. buf)
+    end
+end
+
+-- The task list docks at the bottom and previews the focused task's output.
+function M.log(root)
+    local build = builds[root]
+    if not build then return M.warn("No build output for this project") end
+    require("overseer").open({ enter = true, focus_task_id = build.task.id })
+end
+
+function M.close_log()
+    require("overseer").close()
+end
+
+-- One quickfix list per project, reused by every run, so successful runs never push
+-- empty lists onto the stack. A clean run clears the list without switching to it.
+local lists = {}
+local function quickfix(root, build, focus)
+    local list = lists[root] and vim.fn.getqflist({ id = lists[root], nr = 0 }) or { nr = 0 }
+    if list.nr == 0 then
+        if #build.items == 0 then return false end
+        vim.fn.setqflist({}, " ", { title = build.title, items = build.items })
+        lists[root] = vim.fn.getqflist({ id = 0 }).id
+        return true
+    end
+    vim.fn.setqflist({}, "r", { id = lists[root], title = build.title, items = build.items })
+    if focus and vim.fn.getqflist({ id = 0 }).id ~= lists[root] then
+        vim.cmd.chistory({ count = list.nr, mods = { silent = true } })
+    end
+    return true
+end
+
+function M.errors(root)
+    local build = builds[root]
+    if not build then return M.warn("No build output for this project") end
+    if M.running(root) then return M.warn("The build is still running") end
+    -- Nothing to jump to: show the output instead.
+    if #build.items == 0 then return M.log(root) end
+
+    quickfix(root, build, true)
+    require("snacks").picker.qflist({
+        title = "Build errors and warnings",
+        confirm = function(picker, item)
+            if not item then return end
+            picker:close()
+            quickfix(root, build, true)
+            vim.cmd.cc({ count = item.idx })
+        end,
+    })
+end
+
+local errorformat = table.concat({
+    "%DProject directory: %f",
+    "%E%f(%l\\,%c): error %m",
+    "%W%f(%l\\,%c): warning %m",
+    "%E%f(%l): error %m",
+    "%W%f(%l): warning %m",
+    "%E%f:%l:%c - error %m",
+    "%E%f:%l:%c: error: %m",
+    "%E%f:%l:%c: fatal error: %m",
+    "%W%f:%l:%c: warning: %m",
+    "%ECMake Error at %f:%l (%m",
+    "%WCMake Warning at %f:%l (%m",
+    "%Aerror%*[^:]: %m",
+    "%Z %#--> %f:%l:%c",
+    -- Test failures: Rust panics, .NET stack frames, JavaScript stack frames.
+    "thread %m panicked at %f:%l:%c:",
+    "%\\s%#at %m in %f:line %l",
+    "%\\s%#at %.%#(%f:%l:%c)",
+    "%\\s%#at %f:%l:%c",
+    "%f:%l:%c:%m",
+    "%f:%l:%m",
+}, ",")
+
+function M.running(root)
+    local build = builds[root]
+    return build ~= nil and build.task:is_running()
+end
+
+--- Name and status of the latest build, test or task for this project, or nil.
+function M.last(root)
+    local build = builds[root]
+    if not build then return end
+    return { name = build.title, status = build.task.status, errors = #build.items }
+end
+
+function M.stop(root)
+    if M.running(root) then builds[root].task:stop() end
+end
+
+function M.after_success(root, callback)
+    if not M.running(root) then return false end
+    builds[root].after_success = callback
+    return true
+end
+
+-- Progress -------------------------------------------------------------------
+
+local spinner = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
+local redraw_timer
+
+local function redraw_while_running()
+    if redraw_timer then return end
+    redraw_timer = vim.uv.new_timer()
+    redraw_timer:start(0, 150, vim.schedule_wrap(function()
+        local any = false
+        for root in pairs(builds) do
+            if M.running(root) then any = true end
+        end
+        local ok, lualine = pcall(require, "lualine")
+        if ok then lualine.refresh({ place = { "statusline" } }) else vim.cmd.redrawstatus() end
+        if not any and redraw_timer then
+            redraw_timer:stop()
+            redraw_timer:close()
+            redraw_timer = nil
+        end
+    end))
+end
+
+-- Read progress from raw output: Ninja "[412/1380]", Make "[ 30%]", or the latest line.
+local function track(build, data)
+    local text = table.concat(data, "\n")
+    for done, total in text:gmatch("%[(%d+)/(%d+)%]") do
+        build.done, build.total = tonumber(done), tonumber(total)
+    end
+    for percent in text:gmatch("%[%s*(%d+)%%%]") do
+        build.percent = tonumber(percent)
+    end
+    -- Terminal progress sequence (OSC 9;4), sent by e.g. dotnet: state 1 carries a percentage.
+    for percent in text:gmatch("\27%]9;4;1;(%d+)") do
+        build.percent = tonumber(percent)
+    end
+end
+
+--- Statusline text for a running build, or nil.
+function M.progress(root)
+    local build = builds[root]
+    if not build or not build.task:is_running() then return end
+    local frame = spinner[math.floor(vim.uv.now() / 100) % #spinner + 1]
+    if build.total and build.total > 0 then
+        return string.format("%s %d/%d %d%%", frame, build.done, build.total, math.floor(build.done * 100 / build.total))
+    elseif build.percent then
+        return string.format("%s %d%%", frame, build.percent)
+    elseif build.last then
+        local last = build.last
+        if vim.fn.strchars(last) > 40 then last = vim.fn.strcharpart(last, 0, 39) .. "…" end
+        return frame .. " " .. last
+    end
+    return frame .. " " .. build.operation
+end
+
+-- Tasks ----------------------------------------------------------------------
+
+-- Drop OSC sequences (overseer only strips colour codes) and keep the text after the
+-- last carriage return, because progress lines overwrite themselves.
+local function visible(line)
+    line = line:gsub("\27%][^\7\27]*\7", ""):gsub("\27%][^\27]*\27\\", "")
+    return (line:match("([^\r]*)$") or line)
+end
+
+local last = {}
+
+--- Repeat the last build, test, script or task started for this project.
+function M.rerun(root)
+    if not last[root] then return M.warn("Nothing has run in this project yet") end
+    last[root]()
+end
+
+--- Run a command as a tracked task (progress, quickfix, output on failure).
+function M.start(root, command, opts)
+    if M.running(root) then return M.warn("A build is already running for this project") end
+    local task = require("overseer").new_task({
+        name = table.concat(command, " "),
+        cmd = opts.spawn or command,
+        cwd = root,
+        env = opts.env,
+        components = { "on_exit_set_status" },
+    })
+    M.adopt(root, task, opts)
+    last[root] = function() M.start(root, command, opts) end
+end
+
+--- Track and start an overseer task created elsewhere (e.g. from a template), like a build.
+function M.adopt(root, task, opts)
+    if M.running(root) then
+        task:dispose(true)
+        return M.warn("A build is already running for this project")
+    end
+    local previous = builds[root]
+    if previous and previous.task ~= task and not previous.task:is_disposed() then previous.task:dispose(true) end
+    local definition = task:serialize()
+    -- Rerun the exact command; rebuilding from the template would drop arguments and components.
+    definition.from_template = nil
+    last[root] = function() M.adopt(root, require("overseer").new_task(definition), opts) end
+
+    local overseer = require("overseer")
+    local title = task.name
+    local build = { task = task, title = title, lines = {}, items = {}, operation = opts.operation or "Build" }
+    builds[root] = build
+
+    task:subscribe("on_output", function(_, data) track(build, data) end)
+    task:subscribe("on_output_lines", function(_, lines)
+        for _, line in ipairs(lines) do
+            line = visible(line)
+            build.lines[#build.lines + 1] = line
+            if line:match("%S") then build.last = vim.trim(line) end
+        end
+    end)
+    task:subscribe("on_complete", vim.schedule_wrap(function(_, status)
+        if builds[root] ~= build then return end
+        local code = task.exit_code or (status == overseer.STATUS.SUCCESS and 0 or 1)
+        local lines = vim.list_extend({ "Project directory: " .. root }, build.lines)
+        -- Keep locations in project files; drop runtime and dependency stack frames.
+        build.items = vim.tbl_filter(function(item)
+            if item.valid ~= 1 or item.bufnr == 0 then return false end
+            local file = vim.api.nvim_buf_get_name(item.bufnr)
+            return vim.fn.filereadable(file) == 1 and not file:find("/node_modules/", 1, true)
+        end, vim.fn.getqflist({ lines = lines, efm = errorformat }).items)
+        quickfix(root, build, #build.items > 0)
+        if code ~= 0 and status ~= overseer.STATUS.CANCELED and vim.uv.cwd() == root then
+            if #build.items > 0 then vim.cmd.copen() else M.log(root) end
+        end
+        if opts.on_exit then opts.on_exit(code) end
+        if code == 0 and build.after_success then build.after_success() end
+    end))
+
+    local ok, err = pcall(task.start, task)
+    if not ok then
+        M.warn("Could not start " .. title .. ": " .. tostring(err))
+        if opts.on_exit then opts.on_exit(1) end
+        return
+    end
+    -- Show live output without moving the cursor (scripts; builds open only on failure).
+    if opts.show then overseer.open({ enter = false, focus_task_id = task.id }) end
+    redraw_while_running()
+end
+
+-- Runs -----------------------------------------------------------------------
+
+function M.record_run(root, buf)
+    local previous = runs[root]
+    runs[root] = buf
+    if previous and vim.api.nvim_buf_is_valid(previous) and #vim.fn.win_findbuf(previous) == 0 then
+        local channel = vim.bo[previous].channel
+        if channel > 0 and vim.fn.jobwait({ channel }, 0)[1] ~= -1 then
+            vim.api.nvim_buf_delete(previous, { force = true })
+        end
+    end
+end
+
+function M.run_log(root)
+    local buf = runs[root]
+    if not buf or not vim.api.nvim_buf_is_valid(buf) then return M.warn("No run output for this project") end
+    show(buf)
+end
+
+return M

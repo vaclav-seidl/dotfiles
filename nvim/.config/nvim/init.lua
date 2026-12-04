@@ -60,12 +60,13 @@ require("catppuccin").setup({
 })
 vim.cmd.colorscheme "catppuccin-nvim"
 
-require("config.programming")
+require("user.programming")
 
 -- Agentic
 vim.keymap.set("n", "<leader>aa", function() require("agentic").toggle() end, { desc = "Toggle AI chat" })
 vim.keymap.set("n", "<leader>ac", function() require("agentic").switch_provider({ provider = "claude-agent-acp" }) end, { desc = "Switch to Claude" })
 vim.keymap.set("n", "<leader>ax", function() require("agentic").switch_provider({ provider = "codex-acp" }) end, { desc = "Switch to Codex" })
+vim.keymap.set("n", "<leader>aq", function() require("user.ai-quota").show() end, { desc = "Show AI usage limits" })
 
 -- Which key
 local wk = require("which-key")
@@ -74,8 +75,10 @@ wk.add({
   { "<leader>l", group = "lazy" },
   { "<leader>c", group = "Build and run" },
   { "<leader>t", group = "Tools" },
+  { "<leader>u", group = "Toggle" },
   { "<leader>T", group = "Test" },
-  { "<leader>a", group = "llm", mode = { "n", "x" } },
+  { "<leader>a", group = "AI", mode = { "n", "x" } },
+  { "<leader>g", group = "Git", mode = { "n", "x" } },
 
   -- Hide other keys, couldn't find a way to do it automatically in non-hackish way
   { "<leader>A", hidden=true},
