@@ -85,7 +85,18 @@ function M.setup()
             end
         end,
     }
+    -- No letters in the gutter (it holds Git signs); the line number takes the severity color.
+    local severity = vim.diagnostic.severity
     vim.diagnostic.config({
+        signs = {
+            text = { [severity.ERROR] = "", [severity.WARN] = "", [severity.INFO] = "", [severity.HINT] = "" },
+            numhl = {
+                [severity.ERROR] = "DiagnosticSignError",
+                [severity.WARN] = "DiagnosticSignWarn",
+                [severity.INFO] = "DiagnosticSignInfo",
+                [severity.HINT] = "DiagnosticSignHint",
+            },
+        },
         underline = false,
         virtual_text = false,
         virtual_lines = false,

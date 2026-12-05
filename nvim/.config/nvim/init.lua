@@ -2,6 +2,7 @@
 require('config.lazy')
 
 -- Editor
+vim.o.number = true -- diagnostics color the line number (SPEC 3.3.7)
 vim.o.wrap = true
 vim.o.undofile = true
 -- Fold by syntax tree; buffers switch to language-server folds when available.

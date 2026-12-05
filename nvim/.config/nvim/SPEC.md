@@ -89,6 +89,7 @@
     | `<leader>uD` | dim inactive code |
     | `<leader>uz` | zen mode |
     | `<leader>uZ` | zoom |
+    | `<leader>ug` | Git signs in the gutter (4.2) |
 
   `<leader>un` dismisses all notifications.
 
@@ -132,7 +133,7 @@
     - **3.3.4** `grr` finds all usages of a symbol in a Snacks picker.
     - **3.3.5** `K` shows documentation for the symbol under the cursor in a rounded popup of at most 100×30. Pressing `K` again or `Esc` closes it without entering it, and moving the cursor or typing also closes it. `Ctrl+W w` enters the popup to scroll. When no popup is open, `Esc` clears search highlighting.
     - **3.3.6** Rename a symbol across the project (`grn`).
-    - **3.3.7** Show diagnostic messages under the affected line, wrapped to fit the editor window. Keep severity colors and gutter signs. Do not underline the affected code.
+    - **3.3.7** Show diagnostic messages under the affected line, wrapped to fit the editor window. Keep severity colors. Put no sign letters in the gutter, which belongs to Git (4.2); instead, the affected line's number takes the severity color, so line numbers are on by default (`<leader>ul` hides them). Do not underline the affected code.
     - **3.3.8** `<leader>cf` formats the current buffer on demand. Do not format on save.
     - **3.3.9** Show inlay hints (parameter names and inferred types) where the language server supports them. `<leader>uh` toggles them for all buffers.
     - **3.3.10** `<leader>ca` (or the built-in `gra`) applies code actions and fixes offered by the language server, such as clangd's "fix available" diagnostics.
@@ -166,6 +167,14 @@
     | `<leader>gr` | switch branch |
     | `<leader>gi` | GitHub issues; needs `gh` logged in |
     | `<leader>gp` | GitHub pull requests; needs `gh` logged in |
+- **4.2** Show Git changes in the gutter with `gitsigns.nvim`, in the color scheme's colors: added lines green, changed blue, deleted red. `<leader>ug` toggles the signs (2.18). In a file under Git:
+
+    | Key | Action |
+    |---|---|
+    | `]h` / `[h` | next / previous hunk |
+    | `<leader>ga` | stage the hunk under the cursor, or unstage it if staged; in visual mode, the selected lines |
+    | `<leader>gx` | revert the hunk to the last staged version; in visual mode, the selected lines |
+    | `<leader>gh` | preview the hunk's change inline |
 
 ## 5. Review
 - **5.1** Review changes against the last commit in lazygit (`<leader>gg`), where hunks and lines can also be staged. `<leader>gd` jumps to individual changed hunks.
@@ -209,7 +218,7 @@
   Escape `%` so the statusline never fails to render.
 
 ## 8. Tools
-- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.pairs`, `todo-comments.nvim`, `grug-far.nvim`.
+- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.pairs`, `todo-comments.nvim`, `grug-far.nvim`, `gitsigns.nvim`.
 - **8.2** C++: `clangd`, `codelldb`.
 - **8.3** QML: `qmlls`.
 - **8.4** CMake: `neocmakelsp`. Its global settings live in `~/.config/neocmakelsp/config.toml`, tracked in these dotfiles; a project's `.neocmake.toml` overrides them. Raise `line_max_words` to effectively disable the line-length lint (C0301).
@@ -305,7 +314,6 @@
 ## 10. Planned
 Not implemented yet, in suggested order:
 - **10.0** Python: choose the interpreter or virtual environment with `<leader>cpc` (today the project's `.venv`, or Poetry's environment, is used).
-- **10.1** Show Git changes in the gutter, and stage or revert a hunk in place (`gitsigns.nvim` or `mini.diff`).
 - **10.3** Formatters per language (`conform.nvim`), still on demand only, per 3.3.8.
 - **10.4** A test explorer with per-test results and running or debugging a single test from the gutter (`neotest`).
 - **10.5** Saved run configurations per target: arguments, environment, and working directory.
