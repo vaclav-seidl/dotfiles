@@ -29,6 +29,7 @@
     - `<leader>t` Tools
     - `<leader>u` Toggle
     - `<leader>T` Test
+    - `<leader>w` Windows
 
   Under Build and Run, use descriptions for the configuration and target pickers that apply across supported build systems.
 - **2.2** `<leader>ff` opens a project-wide file search. Show the filename first and preserve its nearest parent directories when an overlong path is shortened. In Snacks, `F4` toggles the preview to give results more room.
@@ -99,6 +100,17 @@
     - **Scratch buffers.** `<leader>t.` toggles a scratch buffer and `<leader>tS` picks one.
     - **File rename.** `<leader>cR` renames the current file and lets language servers update imports.
     - **Start screen.** Opening Neovim without files shows the Snacks dashboard. It offers shortcuts to find a file, recent files, grep, projects, a new file, the config, Lazy and quit, and lists recent files in the current directory, recent projects, and the startup time.
+
+- **2.20** Manage splits under Windows (`<leader>w`) with Neovim's window commands (Snacks layouts only arrange floating picker windows). No tabs: switch files with buffers.
+
+    | Key | Action |
+    |---|---|
+    | `<leader>wv` / `<leader>wh` | split vertically (side by side) / horizontally (stacked) |
+    | `<leader>wc` / `<leader>wo` | close window / close other windows |
+    | `<leader>wm` | maximize window, toggle (Snacks zoom) |
+    | `<leader>w=` | equalize sizes |
+
+  In normal mode, `Ctrl+arrows` move to the neighboring window, `Ctrl+Shift+arrows` swap the window's file with that neighbor (sidebars such as explorer, chat and terminal never move), and `Ctrl+Tab` / `Ctrl+Shift+Tab` cycle buffers in the current window. Kitty passes `Ctrl+Tab` and `Ctrl+Shift+arrows` through instead of using them for its own tabs and scrolling.
 
 ## 3. Language Support
 - **3.1** Supported languages: C++, C#, Rust, TypeScript, Python, QML, CMake, Lua.

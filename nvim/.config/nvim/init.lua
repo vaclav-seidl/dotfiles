@@ -61,6 +61,7 @@ require("catppuccin").setup({
 vim.cmd.colorscheme "catppuccin-nvim"
 
 require("user.programming")
+require("user.windows")
 
 -- Agentic
 vim.keymap.set("n", "<leader>aa", function() require("agentic").toggle() end, { desc = "Toggle AI chat" })
@@ -78,6 +79,7 @@ wk.add({
   { "<leader>t", group = "Tools" },
   { "<leader>u", group = "Toggle" },
   { "<leader>T", group = "Test" },
+  { "<leader>w", group = "Windows" },
   { "<leader>a", group = "AI", mode = { "n", "x" } },
   { "<leader>g", group = "Git", mode = { "n", "x" } },
 
