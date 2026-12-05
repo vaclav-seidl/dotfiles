@@ -114,6 +114,7 @@
   In normal mode, `Ctrl+arrows` move to the neighboring window, `Ctrl+Shift+arrows` swap the window's file with that neighbor (sidebars such as explorer, chat and terminal never move), and `Ctrl+Tab` / `Ctrl+Shift+Tab` cycle through the open windows (splits and sidebars, not floating windows). Kitty passes `Ctrl+Tab` and `Ctrl+Shift+arrows` through instead of using them for its own tabs and scrolling.
 
 - **2.21** `<leader>fR` searches and replaces text across the project with `grug-far.nvim`, rooted at the project. It starts with the word under the cursor, or the selection in visual mode. Every match shows as a change before anything is written; apply all of them or only some. `q` closes it.
+- **2.22** `<leader>to` toggles a symbol outline of the current file in a right sidebar, under Tools: functions, types and their members as a tree, from the language server (a Snacks symbols picker, no extra plugin). `Enter` jumps to a symbol and keeps the outline open; it stays open when the cursor leaves it. It does not follow edits; toggle it again to refresh.
 
 ## 3. Language Support
 - **3.1** Supported languages: C++, C#, Rust, TypeScript, Python, QML, CMake, Lua.
@@ -320,7 +321,6 @@ Not implemented yet, in suggested order:
 - **10.4** A test explorer with per-test results and running or debugging a single test from the gutter (`neotest`).
 - **10.5** Saved run configurations per target: arguments, environment, and working directory.
 - **10.6** Debugger polish: conditional breakpoints and logpoints, breakpoints kept across restarts, inline variable values.
-- **10.7** A symbol outline sidebar.
 - **10.8** CMake toolchains (3.8.5).
 - **10.9** `<leader>ch` goes to the related file: it jumps directly with one partner and opens a Snacks picker with several. Each mode (9.16) supplies its own rule:
     - C++: header ↔ source, through the `:LspClangdSwitchSourceHeader` command nvim-lspconfig already defines.

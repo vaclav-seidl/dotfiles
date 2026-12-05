@@ -71,11 +71,26 @@ local function explorer()
     if open then open:close() else Snacks.explorer({ cwd = vim.fn.getcwd() }) end
 end
 
+-- The current file's symbols as a tree in a right sidebar that stays open: jumping keeps
+-- it, and it does not close when the cursor leaves it. Reopen it to refresh.
+local function outline()
+    local open = Snacks.picker.get({ source = "lsp_symbols" })[1]
+    if open then return open:close() end
+    Snacks.picker.lsp_symbols({
+        title = "Outline",
+        focus = "list",
+        auto_close = false,
+        jump = { close = false },
+        layout = { preset = "sidebar", preview = false, layout = { position = "right" } },
+    })
+end
+
 vim.list_extend(keys, {
     { "<leader>tt", terminal, desc = "Toggle terminal" },
     { "<C-/>", terminal, mode = { "n", "t" }, desc = "Toggle terminal" },
     { "<C-_>", terminal, mode = { "n", "t" }, desc = "which_key_ignore" },
     { "<leader>tf", explorer, desc = "Toggle file explorer" },
+    { "<leader>to", outline, desc = "Toggle symbol outline" },
     { "<leader>fS", workspace_symbols, desc = "Find symbols in workspace" },
     { "<leader>gg", function() Snacks.lazygit() end, desc = "LazyGit" },
     { "<leader>gb", function() Snacks.git.blame_line() end, desc = "Blame current line" },
