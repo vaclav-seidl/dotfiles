@@ -19,6 +19,17 @@ function M.log(root)
     require("overseer").open({ enter = true, focus_task_id = build.task.id })
 end
 
+-- Open the panel on a task that just started and put the cursor in its output window
+-- (normal mode, so q or Esc dismisses it at once; i types into a running program).
+local function show_started(task)
+    require("overseer").open({ enter = true, focus_task_id = task.id })
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "OverseerOutput" then
+            return vim.api.nvim_set_current_win(win)
+        end
+    end
+end
+
 function M.close_log()
     require("overseer").close()
 end
@@ -233,8 +244,8 @@ function M.adopt(root, task, opts)
         if opts.on_exit then opts.on_exit(1) end
         return
     end
-    -- Show live output without moving the cursor (scripts; builds open only on failure).
-    if opts.show then overseer.open({ enter = false, focus_task_id = task.id }) end
+    -- Show live output and focus it (scripts; builds open only on failure).
+    if opts.show then show_started(task) end
     redraw_while_running()
 end
 
@@ -246,7 +257,7 @@ function M.begin(root)
 end
 
 --- Run a program as an overseer task in the run slot, replacing (and stopping) the previous
---- run. The panel opens without taking the cursor; enter the output and press i to type.
+--- run. The panel opens with the cursor in the output; press i to type, q or Esc to close.
 function M.run(root, command, opts)
     opts = opts or {}
     local overseer = require("overseer")
@@ -277,7 +288,7 @@ function M.run(root, command, opts)
     end))
     local ok, err = pcall(task.start, task)
     if not ok then return M.warn("Could not start " .. name .. ": " .. tostring(err)) end
-    overseer.open({ enter = false, focus_task_id = task.id })
+    show_started(task)
     redraw_while_running()
 end
 
