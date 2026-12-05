@@ -31,6 +31,30 @@ return {
         end,
     },
     {
+        -- Project-wide search and replace with a preview of every change (SPEC 2.21).
+        "MagicDuck/grug-far.nvim",
+        cmd = { "GrugFar", "GrugFarWithin" },
+        keys = {
+            {
+                "<leader>fR",
+                function()
+                    require("grug-far").open({ transient = true, prefills = { search = vim.fn.expand("<cword>") } })
+                end,
+                desc = "Search and replace in project",
+            },
+            {
+                "<leader>fR",
+                function() require("grug-far").with_visual_selection({ transient = true }) end,
+                mode = "x",
+                desc = "Search and replace selection in project",
+            },
+        },
+        opts = {
+            -- q closes like the output panel; Esc stays harmless in this editable buffer.
+            keymaps = { close = { n = "q" } },
+        },
+    },
+    {
         "folke/todo-comments.nvim",
         event = { "BufReadPost", "BufNewFile" },
         dependencies = { "nvim-lua/plenary.nvim" },

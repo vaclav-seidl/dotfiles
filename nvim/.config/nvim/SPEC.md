@@ -112,6 +112,8 @@
 
   In normal mode, `Ctrl+arrows` move to the neighboring window, `Ctrl+Shift+arrows` swap the window's file with that neighbor (sidebars such as explorer, chat and terminal never move), and `Ctrl+Tab` / `Ctrl+Shift+Tab` cycle through the open windows (splits and sidebars, not floating windows). Kitty passes `Ctrl+Tab` and `Ctrl+Shift+arrows` through instead of using them for its own tabs and scrolling.
 
+- **2.21** `<leader>fR` searches and replaces text across the project with `grug-far.nvim`, rooted at the project. It starts with the word under the cursor, or the selection in visual mode. Every match shows as a change before anything is written; apply all of them or only some. `q` closes it.
+
 ## 3. Language Support
 - **3.1** Supported languages: C++, C#, Rust, TypeScript, Python, QML, CMake, Lua.
 - **3.2** Supported frameworks: Qt, .NET, Avalonia, Angular.
@@ -207,7 +209,7 @@
   Escape `%` so the statusline never fails to render.
 
 ## 8. Tools
-- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.pairs`, `todo-comments.nvim`.
+- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.pairs`, `todo-comments.nvim`, `grug-far.nvim`.
 - **8.2** C++: `clangd`, `codelldb`.
 - **8.3** QML: `qmlls`.
 - **8.4** CMake: `neocmakelsp`. Its global settings live in `~/.config/neocmakelsp/config.toml`, tracked in these dotfiles; a project's `.neocmake.toml` overrides them. Raise `line_max_words` to effectively disable the line-length lint (C0301).
@@ -316,5 +318,4 @@ Not implemented yet, in suggested order:
     - Angular: `x.component.ts` ↔ `.html` ↔ `.scss`/`.css` ↔ `.spec.ts`.
     - Where a mode has no rule (Rust, Python, plain C#), the key reports that nothing is related.
 - **10.10** Call hierarchy: incoming and outgoing calls of the function under the cursor in Snacks pickers (`lsp_incoming_calls`, `lsp_outgoing_calls`). Small; no new plugin.
-- **10.11** Project-wide search and replace of text, with a preview of every change before applying it (`grug-far.nvim`).
 - **10.13** Code text objects: select and jump by function, class and argument (`mini.ai` with Tree-sitter text objects).
