@@ -311,3 +311,13 @@ Not implemented yet, in suggested order:
 - **10.6** Debugger polish: conditional breakpoints and logpoints, breakpoints kept across restarts, inline variable values.
 - **10.7** A symbol outline sidebar.
 - **10.8** CMake toolchains (3.8.5).
+- **10.9** `<leader>ch` goes to the related file: it jumps directly with one partner and opens a Snacks picker with several. Each mode (9.16) supplies its own rule:
+    - C++: header ↔ source, through the `:LspClangdSwitchSourceHeader` command nvim-lspconfig already defines.
+    - Avalonia: `View.axaml` ↔ `View.axaml.cs` (code-behind).
+    - Angular: `x.component.ts` ↔ `.html` ↔ `.scss`/`.css` ↔ `.spec.ts`.
+    - Where a mode has no rule (Rust, Python, plain C#), the key reports that nothing is related.
+- **10.10** Call hierarchy: incoming and outgoing calls of the function under the cursor in Snacks pickers (`lsp_incoming_calls`, `lsp_outgoing_calls`). Small; no new plugin.
+- **10.11** Project-wide search and replace of text, with a preview of every change before applying it (`grug-far.nvim`).
+- **10.12** A sticky header showing the enclosing function or class while scrolling (`nvim-treesitter-context`).
+- **10.13** Code text objects: select and jump by function, class and argument (`mini.ai` with Tree-sitter text objects).
+- **10.14** Optional: a visible list of open buffers, since `Ctrl+Tab` cycles them (2.20); a buffer row at the top (`bufferline.nvim`) or only `<leader>fb`.
