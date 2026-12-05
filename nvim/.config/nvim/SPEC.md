@@ -110,7 +110,7 @@
     | `<leader>wm` | maximize window, toggle (Snacks zoom) |
     | `<leader>w=` | equalize sizes |
 
-  In normal mode, `Ctrl+arrows` move to the neighboring window, `Ctrl+Shift+arrows` swap the window's file with that neighbor (sidebars such as explorer, chat and terminal never move), and `Ctrl+Tab` / `Ctrl+Shift+Tab` cycle buffers in the current window. Kitty passes `Ctrl+Tab` and `Ctrl+Shift+arrows` through instead of using them for its own tabs and scrolling.
+  In normal mode, `Ctrl+arrows` move to the neighboring window, `Ctrl+Shift+arrows` swap the window's file with that neighbor (sidebars such as explorer, chat and terminal never move), and `Ctrl+Tab` / `Ctrl+Shift+Tab` cycle through the open windows (splits and sidebars, not floating windows). Kitty passes `Ctrl+Tab` and `Ctrl+Shift+arrows` through instead of using them for its own tabs and scrolling.
 
 ## 3. Language Support
 - **3.1** Supported languages: C++, C#, Rust, TypeScript, Python, QML, CMake, Lua.
@@ -304,7 +304,6 @@
 Not implemented yet, in suggested order:
 - **10.0** Python: choose the interpreter or virtual environment with `<leader>cpc` (today the project's `.venv`, or Poetry's environment, is used).
 - **10.1** Show Git changes in the gutter, and stage or revert a hunk in place (`gitsigns.nvim` or `mini.diff`).
-- **10.2** Restore a project's open files and layout when reopening it (project sessions).
 - **10.3** Formatters per language (`conform.nvim`), still on demand only, per 3.3.8.
 - **10.4** A test explorer with per-test results and running or debugging a single test from the gutter (`neotest`).
 - **10.5** Saved run configurations per target: arguments, environment, and working directory.
@@ -318,6 +317,4 @@ Not implemented yet, in suggested order:
     - Where a mode has no rule (Rust, Python, plain C#), the key reports that nothing is related.
 - **10.10** Call hierarchy: incoming and outgoing calls of the function under the cursor in Snacks pickers (`lsp_incoming_calls`, `lsp_outgoing_calls`). Small; no new plugin.
 - **10.11** Project-wide search and replace of text, with a preview of every change before applying it (`grug-far.nvim`).
-- **10.12** A sticky header showing the enclosing function or class while scrolling (`nvim-treesitter-context`).
 - **10.13** Code text objects: select and jump by function, class and argument (`mini.ai` with Tree-sitter text objects).
-- **10.14** Optional: a visible list of open buffers, since `Ctrl+Tab` cycles them (2.20); a buffer row at the top (`bufferline.nvim`) or only `<leader>fb`.

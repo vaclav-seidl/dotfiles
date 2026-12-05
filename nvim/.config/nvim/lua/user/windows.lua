@@ -1,5 +1,5 @@
 -- Window (split) management: <leader>w group, Ctrl+arrows between windows,
--- Ctrl+Shift+arrows swap windows, Ctrl+Tab between buffers. Snacks.layout only
+-- Ctrl+Shift+arrows swap windows, Ctrl+Tab cycles windows. Snacks.layout only
 -- arranges its own picker windows, so splits use Neovim's window commands.
 
 local function wincmd(cmd)
@@ -55,11 +55,17 @@ for _, map in ipairs(nav) do
     vim.keymap.set("n", key:gsub("<C%-", "<C-S-"), swap(cmd), { desc = desc:gsub("Go to", "Swap with") })
 end
 
--- Sidebar windows keep their buffer (winfixbuf), so cycling there does nothing.
-local function cycle_buffer(cmd)
+-- Cycle through the windows laid out in the tab (splits and sidebars), in window order;
+-- floating windows such as pickers and notifications are skipped.
+local function cycle_window(step)
     return function()
-        if not vim.wo.winfixbuf then pcall(vim.cmd[cmd]) end
+        local wins = vim.tbl_filter(function(win)
+            return vim.api.nvim_win_get_config(win).relative == ""
+        end, vim.api.nvim_tabpage_list_wins(0))
+        if #wins < 2 then return end
+        local cur = vim.fn.index(wins, vim.api.nvim_get_current_win())
+        vim.api.nvim_set_current_win(wins[(cur + step) % #wins + 1])
     end
 end
-vim.keymap.set("n", "<C-Tab>", cycle_buffer("bnext"), { desc = "Next buffer" })
-vim.keymap.set("n", "<C-S-Tab>", cycle_buffer("bprevious"), { desc = "Previous buffer" })
+vim.keymap.set("n", "<C-Tab>", cycle_window(1), { desc = "Next window" })
+vim.keymap.set("n", "<C-S-Tab>", cycle_window(-1), { desc = "Previous window" })
