@@ -129,6 +129,8 @@
         | `gD` | declaration, where the language server supports it |
         | `gri` | implementations |
         | `grt` | type definition |
+        | `grc` | callers of the function under the cursor (incoming calls) |
+        | `grC` | functions it calls (outgoing calls) |
 
     - **3.3.4** `grr` finds all usages of a symbol in a Snacks picker.
     - **3.3.5** `K` shows documentation for the symbol under the cursor in a rounded popup of at most 100×30. Pressing `K` again or `Esc` closes it without entering it, and moving the cursor or typing also closes it. `Ctrl+W w` enters the popup to scroll. When no popup is open, `Esc` clears search highlighting.
@@ -325,5 +327,4 @@ Not implemented yet, in suggested order:
     - Avalonia: `View.axaml` ↔ `View.axaml.cs` (code-behind).
     - Angular: `x.component.ts` ↔ `.html` ↔ `.scss`/`.css` ↔ `.spec.ts`.
     - Where a mode has no rule (Rust, Python, plain C#), the key reports that nothing is related.
-- **10.10** Call hierarchy: incoming and outgoing calls of the function under the cursor in Snacks pickers (`lsp_incoming_calls`, `lsp_outgoing_calls`). Small; no new plugin.
 - **10.13** Code text objects: select and jump by function, class and argument (`mini.ai` with Tree-sitter text objects).

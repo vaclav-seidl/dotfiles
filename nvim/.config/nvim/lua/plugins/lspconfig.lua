@@ -114,6 +114,8 @@ return {
                         { "grr", function() Snacks.picker.lsp_references() end, "Find references" },
                         { "gri", function() Snacks.picker.lsp_implementations() end, "Find implementations" },
                         { "grt", function() Snacks.picker.lsp_type_definitions() end, "Go to type definition" },
+                        { "grc", function() Snacks.picker.lsp_incoming_calls() end, "Callers (incoming calls)" },
+                        { "grC", function() Snacks.picker.lsp_outgoing_calls() end, "Callees (outgoing calls)" },
                         { "<leader>ca", vim.lsp.buf.code_action, "Apply fix / code action" },
                         { "<leader>cf", function() vim.lsp.buf.format({ bufnr = buf, async = true }) end, "Format buffer" },
                     }
