@@ -1,35 +1,45 @@
-local servers = {
-    clangd = "clangd",
-    qmlls = "qmlls",
-    neocmake = "neocmakelsp",
-    roslyn = "roslyn",
-    lemminx = "lemminx",
-    rust_analyzer = "rust-analyzer",
-    vtsls = "vtsls",
-    eslint = "eslint-lsp",
-    angularls = "angular-language-server",
-    lua_ls = "lua-language-server",
+-- Language tooling, collected from the project modes (lua/user/modes/<id>.lua: lsp, mason,
+-- mason_registries, parsers, filetypes, filetype) plus the editor's own languages below.
+-- Servers are enabled everywhere, not only in their mode's projects.
+
+-- Editor languages, not project modes: this configuration's Lua, and Markdown documents.
+local editor = {
+    lsp = {
+        lua_ls = {
+            mason = "lua-language-server",
+            config = { settings = { Lua = { runtime = { version = "LuaJIT" }, hint = { enable = true } } } },
+        },
+    },
+    mason = { "tree-sitter-cli" },
+    filetypes = { "lua", "markdown" },
 }
 
-local tools = vim.tbl_values(servers)
-vim.list_extend(tools, { "codelldb", "netcoredbg", "js-debug-adapter", "tree-sitter-cli" })
-table.sort(tools)
-
-local parsers = {
-    "cpp", "c_sharp", "rust", "typescript", "tsx", "javascript", "html", "css", "angular",
-    "qmljs", "cmake", "xml", "toml",
-}
+local servers, tools, parsers, filetypes = {}, {}, {}, {}
+local registries, plugins, filetype_rules = { "github:mason-org/mason-registry" }, {}, {}
+for _, source in ipairs(vim.list_extend({ editor }, require("user.project-mode").all())) do
+    for name, server in pairs(source.lsp or {}) do
+        servers[name] = server
+        if server.mason then tools[#tools + 1] = server.mason end
+        if server.plugin then plugins[#plugins + 1] = server.plugin end
+    end
+    vim.list_extend(tools, source.mason or {})
+    vim.list_extend(parsers, source.parsers or {})
+    vim.list_extend(filetypes, source.filetypes or {})
+    vim.list_extend(registries, source.mason_registries or {})
+    if source.filetype then filetype_rules[#filetype_rules + 1] = source.filetype end
+end
+-- Modes may share a tool (codelldb); keep each once.
+local function unique(list)
+    table.sort(list)
+    return vim.fn.uniq(list)
+end
+tools, parsers, filetypes = unique(tools), unique(parsers), unique(filetypes)
 
 return {
     {
         "mason-org/mason.nvim",
         cmd = { "Mason", "MasonInstall", "MasonUpdate" },
-        opts = {
-            registries = {
-                "github:mason-org/mason-registry",
-                "github:Crashdummyy/mason-registry",
-            },
-        },
+        opts = { registries = registries },
     },
     {
         "WhoIsSethDaniel/mason-tool-installer.nvim",
@@ -52,77 +62,22 @@ return {
         end,
     },
     {
-        "seblyng/roslyn.nvim",
-        lazy = true,
-        opts = { broad_search = true },
-    },
-    {
         "neovim/nvim-lspconfig",
         event = { "BufReadPre", "BufNewFile" },
         -- blink.cmp registers its completion capabilities before servers start.
-        dependencies = { "mason.nvim", "roslyn.nvim", "nvim-treesitter", "blink.cmp" },
+        -- Plugins that provide a server's configuration (declared with the server) load first.
+        dependencies = vim.list_extend({ "mason.nvim", "nvim-treesitter", "blink.cmp" }, plugins),
         config = function()
-            vim.lsp.config("qmlls", {
-                filetypes = { "qml" },
-                root_markers = { ".qmlls.ini", "CMakeLists.txt", ".git" },
-                cmd = function(dispatchers, config)
-                    local command = { "qmlls", "-E" }
-                    local root = config.root_dir
-                    if root and root == vim.uv.cwd()
-                        and vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) == 1 then
-                        local directory = tostring(require("cmake-tools").get_build_directory())
-                        if vim.fn.isdirectory(directory) == 1 then
-                            vim.list_extend(command, { "-b", directory })
-                        end
-                    end
-                    return vim.lsp.rpc.start(command, dispatchers, { cwd = root })
-                end,
-            })
-            vim.lsp.config("lua_ls", {
-                settings = { Lua = { runtime = { version = "LuaJIT" }, hint = { enable = true } } },
-            })
-            local typescript_hints = {
-                inlayHints = {
-                    parameterNames = { enabled = "literals" },
-                    parameterTypes = { enabled = true },
-                    variableTypes = { enabled = true },
-                    propertyDeclarationTypes = { enabled = true },
-                    functionLikeReturnTypes = { enabled = true },
-                    enumMemberValues = { enabled = true },
-                },
-            }
-            vim.lsp.config("vtsls", {
-                settings = { typescript = typescript_hints, javascript = typescript_hints },
-            })
-            vim.lsp.config("roslyn", {
-                settings = {
-                    ["csharp|inlay_hints"] = {
-                        csharp_enable_inlay_hints_for_implicit_object_creation = true,
-                        csharp_enable_inlay_hints_for_implicit_variable_types = true,
-                        csharp_enable_inlay_hints_for_lambda_parameter_types = true,
-                        csharp_enable_inlay_hints_for_types = true,
-                        dotnet_enable_inlay_hints_for_parameters = true,
-                        dotnet_enable_inlay_hints_for_literal_parameters = true,
-                        dotnet_enable_inlay_hints_for_other_parameters = true,
-                        dotnet_suppress_inlay_hints_for_parameters_that_match_argument_name = true,
-                        dotnet_suppress_inlay_hints_for_parameters_that_match_method_intent = true,
-                    },
-                },
-            })
-            local rust_before_init = vim.lsp.config.rust_analyzer.before_init
-            vim.lsp.config("rust_analyzer", {
-                before_init = function(params, config)
-                    require("user.project-targets").rust_analyzer_init(params, config)
-                    if rust_before_init then rust_before_init(params, config) end
-                end,
-            })
+            for name, server in pairs(servers) do
+                local config = type(server.config) == "function" and server.config() or server.config
+                if config then vim.lsp.config(name, config) end
+            end
             vim.lsp.enable(vim.tbl_keys(servers))
         end,
         init = function()
-            vim.filetype.add({ extension = { axaml = "xml" } })
+            for _, rules in ipairs(filetype_rules) do vim.filetype.add(rules) end
             vim.api.nvim_create_autocmd("FileType", {
-                pattern = { "c", "cpp", "cs", "rust", "typescript", "typescriptreact", "javascript",
-                    "javascriptreact", "html", "htmlangular", "css", "qml", "cmake", "xml", "lua", "markdown" },
+                pattern = filetypes,
                 callback = function(event) pcall(vim.treesitter.start, event.buf) end,
             })
             vim.api.nvim_create_autocmd("LspAttach", {

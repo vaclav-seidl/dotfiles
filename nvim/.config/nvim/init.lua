@@ -74,6 +74,7 @@ wk.add({
   { "<leader>f", group = "Find" },
   { "<leader>l", group = "lazy" },
   { "<leader>c", group = "Build and run" },
+  { "<leader>cp", group = "Project" },
   { "<leader>t", group = "Tools" },
   { "<leader>u", group = "Toggle" },
   { "<leader>T", group = "Test" },

@@ -23,37 +23,10 @@ return {
                 if require("user.save-buffers")() then return config end
                 return vim.tbl_extend("force", config, { save_failed = dap.ABORT })
             end
-            local packages = vim.fs.joinpath(vim.env.MASON, "packages")
-            local codelldb, netcoredbg = "codelldb", "netcoredbg"
-            if vim.fn.has("win32") == 1 then
-                codelldb = vim.fs.joinpath(packages, "codelldb", "extension", "adapter", "codelldb.exe")
-                netcoredbg = vim.fs.joinpath(packages, "netcoredbg", "netcoredbg", "netcoredbg.exe")
-            end
-            dap.adapters.codelldb = {
-                type = "server", port = "${port}",
-                executable = { command = codelldb, args = { "--port", "${port}" } },
-            }
-            dap.adapters.coreclr = {
-                type = "executable", command = netcoredbg, args = { "--interpreter=vscode" },
-            }
-            local js = {
-                type = "server", host = "127.0.0.1", port = "${port}",
-                executable = {
-                    command = "node",
-                    args = {
-                        vim.fs.joinpath(packages, "js-debug-adapter", "js-debug", "src", "dapDebugServer.js"),
-                        "${port}", "127.0.0.1",
-                    },
-                },
-            }
-            dap.adapters["pwa-node"] = js
-            dap.adapters["pwa-chrome"] = js
-            dap.adapters.node = js
-            dap.adapters.chrome = js
-
-            local function executable(extension)
+            -- Prompt for the program to debug, pre-filled with the executable just built by
+            -- <leader>dc when known. Returns a value for a configuration's program field.
+            local function program(extension)
                 return function()
-                    -- Pre-filled with the executable just built by <leader>dc, when known.
                     local default = vim.g.debug_program or (vim.fn.getcwd() .. "/")
                     vim.g.debug_program = nil
                     return coroutine.create(function(co)
@@ -70,26 +43,14 @@ return {
                 end
             end
 
-            local native = {
-                { name = "Launch executable", type = "codelldb", request = "launch",
-                    program = executable(), cwd = "${workspaceFolder}" },
-            }
-            for _, ft in ipairs({ "c", "cpp", "rust" }) do
-                dap.configurations[ft] = native
-            end
-            dap.configurations.cs = {
-                { name = "Launch .NET assembly", type = "coreclr", request = "launch",
-                    program = executable(".dll"), cwd = "${workspaceFolder}" },
-            }
-            local javascript = {
-                { name = "Launch current file in Node", type = "pwa-node", request = "launch",
-                    program = "${file}", cwd = "${workspaceFolder}", sourceMaps = true },
-                { name = "Launch Chrome", type = "pwa-chrome", request = "launch",
-                    url = function() return vim.fn.input("Application URL: ", "http://localhost:4200") end,
-                    webRoot = "${workspaceFolder}" },
-            }
-            for _, ft in ipairs({ "javascript", "javascriptreact", "typescript", "typescriptreact" }) do
-                dap.configurations[ft] = javascript
+            -- Adapters and configurations come from the project modes (field dap).
+            local tools = { dap = dap, mason = vim.fs.joinpath(vim.env.MASON, "packages"), program = program }
+            for _, spec in ipairs(require("user.project-mode").all()) do
+                local declared = spec.dap and spec.dap(tools) or {}
+                for name, adapter in pairs(declared.adapters or {}) do dap.adapters[name] = adapter end
+                for filetype, configurations in pairs(declared.configurations or {}) do
+                    dap.configurations[filetype] = configurations
+                end
             end
         end,
     },

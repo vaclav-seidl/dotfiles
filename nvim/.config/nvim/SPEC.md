@@ -10,18 +10,19 @@
 - **1.7** Memory usage is secondary to features and startup time.
 - **1.8** Use a single configuration on Linux and Windows, with no hard-coded paths.
 - **1.9** Install language tools (servers, debug adapters, formatters) from within Neovim, the same way on both platforms, from a list declared in the config.
-- **1.10** Run `:checkhealth` after initial setup and when troubleshooting configuration or plugin issues. Review its warnings and errors to diagnose missing dependencies, unavailable tools, and configuration problems. Use `:checkhealth <name>` to rerun an individual check when available.
+- **1.10** Run `:checkhealth` after initial setup and when troubleshooting configuration or plugin issues. Review its warnings and errors to diagnose missing dependencies, unavailable tools, and configuration problems. Use `:checkhealth <name>` to rerun an individual check when available. `:checkhealth user.modes` checks the project at the working directory and every project mode's declared tooling (build tools, Mason packages, language servers, parsers, debug adapters), with the command that fixes each warning.
 - **1.11** Keep the code layout clear:
-    - `lua/plugins/` holds only `lazy.nvim` plugin specs.
+    - `lua/plugins/` holds only `lazy.nvim` plugin specs. Plugins a project mode needs are declared in the mode and collected by `lua/plugins/modes.lua`.
     - `lua/config/` holds only the `lazy.nvim` bootstrap (`lazy.lua`).
-    - `lua/user/` holds this configuration's own modules (build and run, project targets, tasks, tests, statusline segments, diagnostics). They are plain Lua modules, not plugins.
+    - `lua/user/` holds this configuration's own modules (project mode, build and run, project targets, tasks, tests, statusline segments, diagnostics). They are plain Lua modules, not plugins.
+    - `lua/user/modes/` holds one file per project mode (9.16), with a guide to adding one (`README.md`) and the health check (`health.lua`).
     - Use neutral names; no personal names in paths.
 - **1.12** Keep per-project state (selected configurations and targets) in Neovim's data and state directories (`stdpath("data")`, `stdpath("state")`), never in the project. Project files that hold personal settings, such as `CMakeUserPresets.json`, are ignored by the global Git ignore file tracked in these dotfiles (`git/.config/git/ignore`).
 
 ## 2. Editor
 - **2.1** Use `which-key.nvim` to show available shortcuts. Prefer leader keys and group related shortcuts under a common prefix. Keep which-key descriptions and groups in sync when shortcuts are added, changed, or removed. Leader groups:
     - `<leader>a` AI
-    - `<leader>c` Build and run
+    - `<leader>c` Build and run, with `<leader>cp` Project for per-project setup
     - `<leader>d` Debug
     - `<leader>f` Find
     - `<leader>g` Git
@@ -92,7 +93,7 @@
 
 - **2.19** Use Snacks for these editor features:
     - **Prompts and choices.** Snacks provides `vim.ui.input` and `vim.ui.select`, so every prompt and choice uses Snacks windows.
-    - **Notifications.** Snacks shows notifications. `<leader>fn` browses their history.
+    - **Notifications.** Snacks shows notifications, up to 60% of the editor width; longer lines wrap with their indentation kept, so nothing is cut off. `<leader>fn` browses their history.
     - **Code display.** Snacks draws indent guides, highlights references to the word under the cursor (`]]` and `[[` jump between them), draws the status column, and shows images inline.
     - **Large files.** Large files open without heavy features (bigfile and quickfile).
     - **Scratch buffers.** `<leader>t.` toggles a scratch buffer and `<leader>tS` picks one.
@@ -100,7 +101,7 @@
     - **Start screen.** Opening Neovim without files shows the Snacks dashboard. It offers shortcuts to find a file, recent files, grep, projects, a new file, the config, Lazy and quit, and lists recent files in the current directory, recent projects, and the startup time.
 
 ## 3. Language Support
-- **3.1** Supported languages: C++, C#, Rust, TypeScript, QML, CMake, Lua.
+- **3.1** Supported languages: C++, C#, Rust, TypeScript, Python, QML, CMake, Lua.
 - **3.2** Supported frameworks: Qt, .NET, Avalonia, Angular.
 - **3.3** For every language in 3.1, in a project opened at its root:
     - **3.3.1** Syntax highlighting.
@@ -124,9 +125,9 @@
 - **3.4** Qt: C++ navigation resolves Qt headers; QML navigation resolves the project's own QML modules.
 - **3.5** Angular: completion, navigation and diagnostics also work inside component templates.
 - **3.6** Avalonia: `.axaml` files get XML highlighting, completion and validation.
-- **3.7** Debugging, for C++, Rust and .NET executables and TypeScript (Node and browser): breakpoints, stepping, variable inspection and call stack.
+- **3.7** Debugging, for C++, Rust and .NET executables, Python programs and TypeScript (Node and browser): breakpoints, stepping, variable inspection and call stack.
     - **3.7.1** `<leader>dc` continues a running debug session. Without one, it saves files and builds the selected target and configuration (CMake, Cargo, .NET). The debugger starts only if the build succeeds. The program prompt is pre-filled with the executable or assembly just built.
-    - **3.7.2** npm projects and files outside a supported project skip the build and start the debugger directly.
+    - **3.7.2** Node and Python projects, and files outside a supported project, skip the build and start the debugger directly.
 - **3.8** CMake projects:
     - **3.8.1** Save multiple named configurations ("profiles") per project and switch between them, as in CLion. A profile is a visible configure preset in `CMakeUserPresets.json`, plus the first build preset that points at it (for options such as parallel jobs).
     - **3.8.2** Profiles are written by hand or by an agent; Neovim provides no editor for them. A typical file has a hidden base preset with shared settings (generator, compilers, cache variables) and one configure and build preset per profile, with build directories under `build/`. Without presets, the configuration picker falls back to CMake build types.
@@ -182,8 +183,10 @@
 - **7.1** Use `lualine.nvim` for a colorful but unobtrusive statusline. Use the editor's color scheme and disable animations.
 - **7.2** Show the current git branch.
 - **7.3** Show how much of each LLM agent's 5-hour usage limit has been used (e.g. `Codex 5h 0%  Claude 5h 14%`). `<leader>aq` or clicking the segment shows a Snacks notification with every window (5-hour and 7-day), reset times, pace and reset credits; it is a warning from 75% used and an error from 90%. Like the project info (9.15), it stays until dismissed: the same key or click closes it. Where this information is not available (e.g. on Windows), the segment is hidden without errors.
-- **7.4** Show the active build system with the selected configuration and project or target, such as `CMake · Release · server` or `Cargo · dev · app/cli`. Update the segment when a selection changes. Omit any part that is not selected, and hide the segment when Neovim is not at a supported project root. Do not load build plugins at startup to compute it. `<leader>ci` or clicking the segment shows a Snacks notification with the project details (9.15).
-- **7.5** While a build, test or task runs, append a spinner and its progress to the segment. Show the first of these that is available:
+- **7.4** The rightmost section shows the project mode badge (9.16), such as `C++/CMake` or `TS/pnpm`, instead of the scroll position and cursor location, which are not shown. Clicking it opens the mode picker (`<leader>cpm`). It is hidden when no mode applies.
+
+  Left of the badge, styled like the Git branch on the left side, the selected configuration and the project or target are shown as separate sections, such as `Release │ server` or `dev │ app/cli`, without a joining character. Update them when a selection or the mode changes. Omit any part that is not selected, and hide them when Neovim is not at a supported project root. Do not load build plugins at startup to compute it. `<leader>cpi` or clicking the segment shows a Snacks notification with the project details (9.15).
+- **7.5** While a build, test or task runs, show a spinner and its progress in a third section after the target. Show the first of these that is available:
     - Ninja-style steps with a percentage, such as `412/1380 29%`.
     - A percentage, from Make's `[ 30%]` or the terminal progress sequence (OSC 9;4) that `dotnet` sends.
     - The latest output line, truncated.
@@ -202,25 +205,34 @@
 - **8.8** TypeScript: `vtsls`, `eslint`, `js-debug-adapter`.
 - **8.9** Angular: `angular-language-server`.
 - **8.10** Lua: `lua-language-server`.
+- **8.11** Python: `basedpyright` (completion, navigation, types, inlay hints) with the project's interpreter, `ruff` (diagnostics, formatting, fixes), `debugpy`, and the Tree-sitter Python parser.
 
 ## 9. Programming
-- **9.1** Group build and run shortcuts under `<leader>c` in the shortcut popup. Move any existing file-navigation shortcuts under that prefix to the file-navigation group.
+- **9.1** Group build and run shortcuts under `<leader>c` in the shortcut popup. Move any existing file-navigation shortcuts under that prefix to the file-navigation group. Keep frequent actions at the top level; settings chosen once per project go in the Project submenu (`<leader>cp`):
+
+    | Key | Action |
+    |---|---|
+    | `<leader>cpr` | project root (9.16) |
+    | `<leader>cpm` | project mode (9.16) |
+    | `<leader>cpc` | build configuration (9.5) |
+    | `<leader>cpt` | project or target (9.6) |
+    | `<leader>cpi` | project info (9.15) |
 - **9.2** `<leader>cb` builds the current project. When a target or project and configuration can be selected, use both selections for the build.
-- **9.3** `<leader>cc` builds the current project, then runs the selected executable if the build succeeds. Show program output in a Neovim terminal, which accepts keyboard input.
+- **9.3** `<leader>cc` builds the current project, then runs the selected executable if the build succeeds. A program runs as an `overseer.nvim` task in the shared output panel (9.9), which opens as soon as it starts without taking the cursor; to type input, enter its output window and press `i`. A project has one run slot separate from its build slot: a running program never blocks a build, and starting a new run stops the previous one. While it runs, the statusline progress section shows `▶` and the command (7.5). When it ends, a notification reports success or the exit code; its output is not parsed into the quickfix list.
 - **9.4** `<leader>cr` runs the previously built executable for the selected target and configuration.
-- **9.5** `<leader>cs` opens a configuration picker for the active build system. List CMake profiles (3.8), C# configurations from the solution (`.sln` or `.slnx`) or standalone `.csproj`, and Cargo profiles (`dev`, `release`, and any custom profiles defined at the workspace root). The selected configuration applies to build, run, navigation, and diagnostics. Honor solution-to-project configuration mappings for C#.
-- **9.6** `<leader>ct` opens a picker for what to build. List CMake targets, C# projects in the solution, or Cargo targets identified by workspace package and target name. A standalone C# project is selected automatically. Use the selection with the active configuration for subsequent builds and runs. Libraries can be built, and run commands require an executable target or project.
+- **9.5** `<leader>cpc` opens a configuration picker for the active build system. List CMake profiles (3.8), C# configurations from the solution (`.sln` or `.slnx`) or standalone `.csproj`, and Cargo profiles (`dev`, `release`, and any custom profiles defined at the workspace root). The selected configuration applies to build, run, navigation, and diagnostics. Honor solution-to-project configuration mappings for C#.
+- **9.6** `<leader>cpt` opens a picker for what to build. List CMake targets, C# projects in the solution, or Cargo targets identified by workspace package and target name. A standalone C# project is selected automatically. Use the selection with the active configuration for subsequent builds and runs. Libraries can be built, and run commands require an executable target or project.
 - **9.7** Run commands from the project root. Builds, cleans, tests and tasks run as `overseer.nvim` tasks in the background, one at a time per project, and report the result in a notification. Cargo builds show readable output; a quick second pass with `--message-format=json` afterwards finds the built executables.
-- **9.8** Use `snacks.nvim` picker windows for `<leader>cs` and `<leader>ct` across supported build systems. Show the active selection when opening either picker.
+- **9.8** Use `snacks.nvim` picker windows for `<leader>cpc` and `<leader>cpt` across supported build systems. Show the active selection when opening either picker.
 - **9.9** Build output and errors work the same way for every supported build system:
     - **On failure.** The output panel opens only when a build fails. If the output contains error locations in project files, the quickfix list opens instead.
-    - **Quickfix.** Each project keeps one quickfix list that every run reuses. A run with errors replaces it and makes it current. A clean run empties it without adding a list or switching away from another list, such as grep results.
-    - **Output shortcuts.** `<leader>co` opens the latest output for the project, including output from successful builds. `<leader>ce` searches and jumps to the last build's errors and warnings with Snacks; when there are none, it opens the output instead. `]q` and `[q` move through quickfix entries. `<leader>cl` reopens the most recent run terminal after its window is closed.
+    - **Quickfix.** Each project keeps one quickfix list that every run reuses. A run with errors replaces it and makes it current. A clean run empties it without adding a list or switching away from another list, such as grep results. Error locations are parsed with the active mode's patterns, then generic `file:line:col` and `file:line` ones.
+    - **Output shortcuts.** `<leader>co` opens the latest output for the project, including output from successful builds. `<leader>ce` searches and jumps to the last build's errors and warnings with Snacks; when there are none, it opens the output instead. `]q` and `[q` move through quickfix entries. `<leader>cl` opens the panel focused on the most recent program run.
     - **Output panel.** The panel docks at the bottom: the task list on the left, the output on the right. `q`, `Esc` (normal mode) or `:q` in either window closes the whole panel.
-- **9.10** `<leader>cx` cleans generated build artifacts through a handler for the active build system. Use the selected configuration and project or package where the build system supports that scope. CMake cleans the active build directory and configuration, Cargo cleans the active profile and selected package, .NET uses `dotnet clean`, and npm runs the project's `clean` script when defined. Show the result in the shared build output and report when no clean handler is available.
+- **9.10** `<leader>cx` cleans generated build artifacts through a handler for the active build system. Use the selected configuration and project or package where the build system supports that scope. CMake cleans the active build directory and configuration, Cargo cleans the active profile and selected package, .NET uses `dotnet clean`, and Node runs the project's `clean` script through its package manager when defined. Show the result in the shared build output and report when no clean handler is available.
 - **9.11** Save all modified file-backed buffers before building, running, testing, or starting a debugger. If a file cannot be saved, report the failure and stop the action. Leave unnamed and scratch buffers open.
-- **9.12** Group test shortcuts under Test (`<leader>T`) in which-key. `<leader>Ta` runs all tests, `<leader>Tn` runs the test nearest the cursor (or its enclosing class, module, or suite), and `<leader>Tl` reruns the last test request. Use a test handler for each build system: CMake builds and then runs CTest with the active configuration, Cargo runs `cargo test` with the selected package and profile, .NET runs `dotnet test` for the project that owns the current file, and npm runs the `test` script. Show the output in the shared build output and add failure locations to the quickfix list.
-- **9.13** `<leader>cp` opens one task picker for the project:
+- **9.12** Group test shortcuts under Test (`<leader>T`) in which-key. `<leader>Ta` runs all tests, `<leader>Tn` runs the test nearest the cursor (or its enclosing class, module, or suite), and `<leader>Tl` reruns the last test request. Use a test handler for each build system: CMake builds and then runs CTest with the active configuration, Cargo runs `cargo test` with the selected package and profile, .NET runs `dotnet test` for the project that owns the current file, and Node runs the `test` script through its package manager. Show the output in the shared build output and add failure locations to the quickfix list.
+- **9.13** `<leader>cs` opens one task picker for the project:
     - **Project scripts.** The picker lists runnable files at the top level of the project's `scripts/` folder (subfolders are ignored), filtered for the current platform:
 
         | Script | Linux | Windows |
@@ -234,16 +246,51 @@
     - **Detected tasks.** The picker also lists the tasks `overseer.nvim` detects: npm scripts, Makefile and justfile targets, VS Code `tasks.json`, Cargo commands, and others.
     - **Arguments.** A script asks for arguments in a Snacks prompt, pre-filled with the last ones used for it in this session. Quoted groups stay one argument; an empty answer runs without arguments; `Esc` cancels.
     - **Output.** A task runs like a build (9.7, 9.9, 7.5), except that the output panel opens as soon as it starts, without taking the cursor. To type input into a running task, enter its output window and press `i`.
-- **9.14** `<leader>c.` reruns the last build, test, script or task for the project: the exact same command with the same arguments, including the follow-up step of build-and-run. Script arguments and the rerun history are kept in memory only and reset when Neovim restarts.
+- **9.14** `<leader>c.` reruns the last build, test, script, task or program run for the project: the exact same command with the same arguments, including the follow-up step of build-and-run; the run that follows a build does not replace the build as what is rerun. Script arguments and the rerun history are kept in memory only and reset when Neovim restarts.
 
-- **9.15** `<leader>ci` toggles the project info in a Snacks notification that stays until dismissed (`<leader>ci` again, or `<leader>un` to dismiss all notifications):
-    - The build system and project root.
+- **9.15** `<leader>cpi` toggles the project info in a Snacks notification that stays until dismissed (`<leader>cpi` again, or `<leader>un` to dismiss all notifications):
+    - The mode badge and project root, and whether the mode was detected or selected with `<leader>cpm`.
     - The selected configuration and target.
-    - For CMake: the build directory, the selected executable, and the targets that contain the current file.
+    - Mode-specific details, one section per project mode (9.16). For CMake:
+        - The selected profile as resolved through `inherits`: its name and parents, generator, toolchain file, cache variables, environment, and the build preset's jobs, targets and configuration. Only fields the presets set are listed.
+        - The build directory, and the compiler CMake found there (path, ID and version), once configured.
+        - The selected executable, and the targets that contain the current file.
     - The latest build, test or task, with its status and the number of error locations.
+
+- **9.16** A project mode names the build system that every build, run, test, clean and picker action dispatches on, much like an Emacs major mode, but per project. Each mode is self-contained in one file in `lua/user/modes/`: detection, the build, run, debug, clean, picker, test, status and info handlers, and its languages' tooling (language servers and their settings, Mason packages and registries, Tree-sitter parsers and filetypes, debug adapters and configurations, quickfix error patterns, and plugins). Everything else is an interface that knows no mode: the keys, tasks and runs, statusline and project info, and the collectors for language servers, debug adapters, plugins and health. Adding a mode means adding its file and listing it in the detection order (see `lua/user/modes/README.md`). Declared language servers are enabled for their filetypes in every project, not only in their mode's; tools that two modes need are declared in both. Lua and Markdown, the editor's own languages, are not project modes and are declared in `lua/plugins/lspconfig.lua`.
+    - **Modes**, in detection priority:
+
+        | Mode | Detected by | Language | Tool in the badge |
+        |---|---|---|---|
+        | CMake | `CMakeLists.txt` | C++, or C when `project()` names C without CXX | CMake |
+        | Cargo | `Cargo.toml` | Rust | Cargo |
+        | .NET | `.sln`, `.slnx`, `.csproj` or `.fsproj` | C#, or F# for F#-only projects | .NET |
+        | Python | `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt` or `Pipfile` | Python | uv (`uv.lock`), Poetry (`poetry.lock` or `[tool.poetry]`), PDM (`pdm.lock`), otherwise pip |
+        | Node | `package.json` | TS with `tsconfig.json`, otherwise JS | the package manager |
+
+    - **Detection.** Markers are checked at the project root (the working directory). When several match, the first in the table is active.
+    - **Project root.** The working directory is the project root.
+        - Opening a file follows it into its project: the root becomes the outermost folder with mode markers inside the file's Git repository (a Cargo workspace, the top `CMakeLists.txt`), or the nearest one without Git. A notification names the new root and its badge.
+        - Files that belong to the working directory's project leave it alone. A working directory that is not a project (no markers and no `.git`, such as home) is always left.
+        - Folders inside dependencies and tool caches are never adopted: any path with a hidden folder, `node_modules` or `target`, Neovim's data and cache directories, and `$VIMRUNTIME`. Jumping to a definition in the Rust standard library or a plugin therefore keeps the project.
+        - `<leader>cpr` lists the project folders above the current file, up to its Git root (listed even without markers), marking the active and the detected one. Choosing one changes the working directory like `<leader>fp`. A choice other than the detected root is remembered per project in `stdpath("state")` and used for files under it; choosing the detected root forgets it.
+    - **Selection.** `<leader>cpm` picks among the modes detected at the root, or Auto to return to detection. The choice persists per project in `stdpath("state")` (1.12), and is ignored if its markers disappear.
+    - **Language and tool** are detected, not selected; they label the badge (`<language>/<tool>`).
+    - **Node package manager.** The `packageManager` field in `package.json` wins, then the lockfile (`bun.lock`/`bun.lockb`, `pnpm-lock.yaml`, `yarn.lock`, `package-lock.json`), then npm. Every Node command runs scripts through it (`<pm> run <script>`), passing script arguments after `--` for npm only.
+
+- **9.17** Python projects (mode in 9.16):
+    - **Environment.** The project's `.venv` (`Scripts` on Windows), or the environment Poetry keeps elsewhere, is the interpreter for running, testing, debugging and `basedpyright`.
+    - **`<leader>cb`** has no build to do and syncs the environment instead: `uv sync`, `poetry install`, `pdm install`, or for pip, `python -m venv .venv` if missing, then `pip install -r requirements.txt` (or `-e .`).
+    - **`<leader>cpt`** lists the `[project.scripts]` and `[tool.poetry.scripts]` entry points, `main.py`, packages with a `__main__.py` (at the root or under `src/`), and the current file. Without a selection, the only entry point or main module is used, otherwise the current file.
+    - **`<leader>cr`** runs the target through the tool (`uv run hello`, `uv run python -m pkg`, `uv run python file.py`); pip uses the `.venv` executables directly. **`<leader>cc`** runs without syncing first.
+    - **`<leader>dc`** starts `debugpy` with the project's interpreter without building: a file as the program, a package as a module, and an entry point by calling its function.
+    - **Tests** run `python -m pytest` in the environment; `<leader>Tn` runs `file.py::Class::test` found with Tree-sitter.
+    - **`<leader>cx`** removes `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, and `build`, `dist` and `*.egg-info` at the root, never `.venv`, listing what it removed.
+    - **Project info** adds the tool and its version, the environment and its Python version, and the entry points. There is no configuration picker yet (10.0).
 
 ## 10. Planned
 Not implemented yet, in suggested order:
+- **10.0** Python: choose the interpreter or virtual environment with `<leader>cpc` (today the project's `.venv`, or Poetry's environment, is used).
 - **10.1** Show Git changes in the gutter, and stage or revert a hunk in place (`gitsigns.nvim` or `mini.diff`).
 - **10.2** Restore a project's open files and layout when reopening it (project sessions).
 - **10.3** Formatters per language (`conform.nvim`), still on demand only, per 3.3.8.

@@ -44,15 +44,21 @@ return {
                 options = { theme = "catppuccin-nvim", icons_enabled = false },
                 sections = {
                     lualine_b = { "branch", "diff", "diagnostics" },
-                    lualine_c = {
-                        "filename",
-                        -- Click for the full project info (also <leader>ci).
-                        { require("user.build-status").status, on_click = function() require("user.build-status").show() end },
-                    },
+                    lualine_c = { "filename" },
                     lualine_x = {
                         -- Click for every window, reset times and pace.
                         { require("user.ai-quota").status, on_click = function() require("user.ai-quota").show() end },
                         "encoding", "fileformat", "filetype",
+                    },
+                    -- Configuration, target and build progress, styled like the Git branch on the left.
+                    -- Click any of them for the full project info (also <leader>cpi).
+                    lualine_y = vim.tbl_map(function(name)
+                        local status = require("user.build-status")
+                        return { status[name], on_click = function() status.show() end }
+                    end, { "configuration", "target", "progress" }),
+                    -- The project mode replaces the scroll position and cursor location; click to change it.
+                    lualine_z = {
+                        { require("user.project-mode").statusline, on_click = function() require("user.project-mode").pick(vim.uv.cwd()) end },
                     },
                 },
             }
