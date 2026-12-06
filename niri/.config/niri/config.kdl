@@ -19,6 +19,10 @@ input {
             // If this section is empty, niri will fetch xkb settings
             // from org.freedesktop.locale1. You can control these using
             // localectl set-x11-keymap.
+
+            // US base with Czech letters under AltGr (xkeyboard-config cz(coder)).
+            layout "cz"
+            variant "coder"
         }
 
         // Enable numlock on startup, omitting this setting disables it.
