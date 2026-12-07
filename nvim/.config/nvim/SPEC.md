@@ -123,7 +123,7 @@
 - **3.2** Supported frameworks: Qt, .NET, Avalonia, Angular.
 - **3.3** For every language in 3.1, in a project opened at its root:
     - **3.3.1** Syntax highlighting.
-    - **3.3.2** Code completion while typing, using `blink.cmp` with language-server, path, snippet and buffer sources. Show documentation for the selected item and signature help while typing arguments. `Enter` accepts the selected item and `Ctrl+E` dismisses the menu.
+    - **3.3.2** Code completion on request (`Ctrl+Space` opens the menu; nothing pops up while typing), using `blink.cmp` with language-server, path, snippet and buffer sources. Show documentation for the selected item and signature help while typing arguments. `Enter` accepts the selected item and `Ctrl+E` dismisses the menu.
     - **3.3.3** Navigate with Snacks pickers. Each one jumps directly when there is a single result. `Ctrl+O` returns to the previous location.
 
         | Key | Jumps to |
