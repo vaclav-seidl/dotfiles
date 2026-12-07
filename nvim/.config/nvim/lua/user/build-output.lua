@@ -180,7 +180,7 @@ end
 function M.progress(root)
     local build = builds[root]
     if not build or not build.task:is_running() then
-        local stats = require("user.process-stats")
+        local stats = require("user.process-monitor")
         local names = vim.tbl_map(function(task)
             local program = type(task.cmd) == "table" and task.cmd[1]
             local label = program and vim.fs.basename(program) or (task.name:gsub("^Run ", ""))
@@ -204,10 +204,13 @@ end
 
 -- Tasks ----------------------------------------------------------------------
 
--- Drop OSC sequences (overseer only strips colour codes) and keep the text after the
--- last carriage return, because progress lines overwrite themselves.
+-- Drop terminal control sequences (overseer only strips colour codes): OSC (titles,
+-- progress), CSI (cursor moves and show/hide, erase, as dotnet's live display sends) and
+-- other two-character escapes. Keep the text after the last carriage return, because
+-- progress lines overwrite themselves.
 local function visible(line)
     line = line:gsub("\27%][^\7\27]*\7", ""):gsub("\27%][^\27]*\27\\", "")
+    line = line:gsub("\27%[[0-?]*[ -/]*[@-~]", ""):gsub("\27[@-Z\\-_]", "")
     return (line:match("([^\r]*)$") or line)
 end
 
@@ -325,13 +328,17 @@ function M.run(root, command, opts)
         if task.exit_code == 0 then
             vim.notify(name .. " finished", vim.log.levels.INFO, { title = "Run" })
         else
-            M.warn(name .. " exited with code " .. tostring(task.exit_code))
+            -- Crash codes (NTSTATUS, .NET's 0xE0434352) read better in hex, as Windows tools show them.
+            local code = task.exit_code
+            local shown = type(code) == "number" and (code < 0 or code > 0xFFFF)
+                and string.format("0x%08X", code % 2 ^ 32) or tostring(code)
+            M.warn(name .. " exited with code " .. shown)
         end
         vim.cmd.redrawstatus()
     end))
     local ok, err = pcall(task.start, task)
     if not ok then return M.warn("Could not start " .. name .. ": " .. tostring(err)) end
-    require("user.process-stats").track(task)
+    require("user.process-monitor").track(task)
     show_started(task)
     redraw_while_running()
 end

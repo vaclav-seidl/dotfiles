@@ -146,7 +146,7 @@
 - **3.5** Angular: completion, navigation and diagnostics also work inside component templates.
 - **3.6** Avalonia: `.axaml` files get XML highlighting, completion and validation.
 - **3.7** Debugging, for C++, Rust and .NET executables, Python programs and TypeScript (Node and browser): breakpoints, stepping, variable inspection and call stack.
-    - **3.7.1** `<leader>dc` continues a running debug session. Without one, it saves files and builds the selected target and configuration (CMake, Cargo, .NET). The debugger starts only if the build succeeds. The program prompt is pre-filled with the executable or assembly just built. CMake starts the selected executable directly, without the prompt, with its launch arguments, the profile's environment (3.8.7) and the target's working directory (3.8.8).
+    - **3.7.1** `<leader>dc` continues a running debug session. Without one, it saves files and builds the selected target and configuration (CMake, Cargo, .NET). The debugger starts only if the build succeeds. The program prompt is pre-filled with the executable or assembly just built. CMake starts the selected executable directly, without the prompt, with its launch arguments, the profile's environment (3.8.7) and the target's working directory (3.8.8). .NET starts the built assembly directly too, with the launch profile's arguments, environment and working directory (9.4).
     - **3.7.2** Node and Python projects, and files outside a supported project, skip the build and start the debugger directly.
 - **3.8** CMake projects:
     - **3.8.1** Save multiple named configurations ("profiles") per project and switch between them, as in CLion. A profile is a visible configure preset in `CMakeUserPresets.json`, plus the first build preset that points at it (for options such as parallel jobs).
@@ -226,7 +226,7 @@
 - **7.5** While a build, test or task runs, show a spinner and its progress in a third section after the target. Show the first of these that is available:
     - Ninja-style steps with a percentage, such as `412/1380 29%`.
     - A percentage, from Make's `[ 30%]` or the terminal progress sequence (OSC 9;4) that `dotnet` sends.
-    - The latest output line, truncated.
+    - The latest output line, truncated, with terminal control sequences removed (colours, cursor moves, titles; Windows' pseudo-console adds cursor moves to every program's output).
     - The operation name.
 
   Without a build, the section lists the running programs (9.3) with their CPU and private memory (9.18), such as `▶ server.exe 2% 180 MB, app.exe 14% 420 MB`.
@@ -258,7 +258,7 @@
     | `<leader>cpi` | project info (9.15) |
 - **9.2** `<leader>cb` builds the current project. When a target or project and configuration can be selected, use both selections for the build.
 - **9.3** `<leader>cc` builds the current project, then runs the selected executable if the build succeeds. A program runs as an `overseer.nvim` task in the shared output panel (9.9), which opens as soon as it starts with the cursor in its output window, in normal mode: `q` or `Esc` dismisses it at once, and `i` types input. Each program has its own run slot, separate from the build slot: a running program never blocks a build, a server keeps running while a client starts, and running the same program again stops and replaces it. While programs run, the statusline progress section lists them (7.5). `<leader>ck` always opens a Snacks picker of everything running in the project (the build, test or task, and each program) and stops the one chosen. When it ends, a notification reports success or the exit code; its output is not parsed into the quickfix list.
-- **9.4** `<leader>cr` runs the previously built executable for the selected target and configuration.
+- **9.4** `<leader>cr` runs the previously built executable for the selected target and configuration. For .NET it starts what `dotnet run` would, without the `dotnet run` launcher: MSBuild's `RunCommand`, `RunArguments` and `RunWorkingDirectory` (the first target framework of a multi-targeted project), plus the project's launch profile from `Properties/launchSettings.json` as `dotnet run` picks it (the first profile with `commandName` `Project`): its `environmentVariables`, `applicationUrl` as `ASPNETCORE_URLS` unless set, `commandLineArgs` and `workingDirectory`.
 - **9.5** `<leader>cpc` opens a configuration picker for the active build system. List CMake profiles (3.8), C# configurations from the solution (`.sln` or `.slnx`) or standalone `.csproj`, and Cargo profiles (`dev`, `release`, and any custom profiles defined at the workspace root). The selected configuration applies to build, run, navigation, and diagnostics. Honor solution-to-project configuration mappings for C#.
 - **9.6** `<leader>cpt` opens a picker for what to build. List CMake targets, C# projects in the solution, or Cargo targets identified by workspace package and target name. A standalone C# project is selected automatically. Use the selection with the active configuration for subsequent builds and runs. Libraries can be built, and run commands require an executable target or project.
 - **9.7** Run commands from the project root; a CMake program starts in its target's working directory when the profile sets one (3.8.8). Builds, cleans, tests and tasks run as `overseer.nvim` tasks in the background, one at a time per project, and report the result in a notification. Cargo builds show readable output; a quick second pass with `--message-format=json` afterwards finds the built executables.
@@ -296,7 +296,7 @@
         - The selected executable, and the targets that contain the current file.
     - The latest build, test or task, with its status and the number of error locations.
 
-- **9.16** A project mode names the build system that every build, run, test, clean and picker action dispatches on, much like an Emacs major mode, but per project. Each mode is self-contained in one file in `lua/user/modes/`: detection, the build, run, debug, clean, picker, test, status and info handlers, and its languages' tooling (language servers and their settings, Mason packages and registries, Tree-sitter parsers and filetypes, debug adapters and configurations, quickfix error patterns, and plugins). Everything else is an interface that knows no mode: the keys, tasks and runs, statusline and project info, and the collectors for language servers, debug adapters, plugins and health. Adding a mode means adding its file and listing it in the detection order (see `lua/user/modes/README.md`). Declared language servers are enabled for their filetypes in every project, not only in their mode's; tools that two modes need are declared in both. Lua and Markdown, the editor's own languages, are not project modes and are declared in `lua/plugins/lspconfig.lua`.
+- **9.16** A project mode names the build system that every build, run, test, clean and picker action dispatches on, much like an Emacs major mode, but per project. Each mode is self-contained in one file in `lua/user/modes/`: detection, the build, run, debug, clean, picker, test, status and info handlers, and its languages' tooling (language servers and their settings, Mason packages and registries, Tree-sitter parsers and filetypes, debug adapters and configurations, quickfix error patterns, and plugins). A mode's run and debug handlers start the program itself, not a launcher such as `dotnet run`, `cargo run` or `npm start`: the mode resolves what the launcher would start (program, arguments, environment, working directory) and passes it as one launch spec, so stopping, the process monitor (9.18) and exit codes apply to the program. Everything else is an interface that knows no mode: the keys, tasks and runs, statusline and project info, and the collectors for language servers, debug adapters, plugins and health. Adding a mode means adding its file and listing it in the detection order (see `lua/user/modes/README.md`). Declared language servers are enabled for their filetypes in every project, not only in their mode's; tools that two modes need are declared in both. Lua and Markdown, the editor's own languages, are not project modes and are declared in `lua/plugins/lspconfig.lua`.
     - **Modes**, in detection priority:
 
         | Mode | Detected by | Language | Tool in the badge |
@@ -327,13 +327,14 @@
     - **`<leader>cx`** removes `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, and `build`, `dist` and `*.egg-info` at the root, never `.venv`, listing what it removed.
     - **Project info** adds the tool and its version, the environment and its Python version, and the entry points. There is no configuration picker yet (10.0).
 
-- **9.18** Resource usage of running programs (shown in 7.5 and 9.9):
-    - **Sampling.** Once a second, only while a program started with Run is running. Only the started process is measured, not processes it starts.
+- **9.18** The process monitor watches every program started with Run, in every mode (shown in 7.5 and 9.9):
+    - **Sampling.** Once a second, only while a program is running. Only the started process is measured, not processes it starts.
     - **CPU** is the share of the whole machine, as in Task Manager: one full core on a 32-core machine is 3%.
     - **Memory** is private memory: what the program allocated for itself, in RAM or swapped out, without shared libraries. On Windows, the private commit (private bytes); on Linux, private and swapped pages from `/proc/<pid>/smaps_rollup`.
     - **Sparkline.** The last 20 CPU samples as block characters (`▁▂▃▄▅▆▇█`), scaled to at least 10% so an idle program stays flat.
     - **Platforms.** Windows reads the process through the Win32 API (LuaJIT FFI) and Linux reads `/proc`, so sampling starts no helper processes. Other systems show no numbers.
-    - **Code.** Sampling lives in `lua/user/process-stats.lua` and the sparkline in `lua/user/sparkline.lua`; neither knows about the other's callers.
+    - **Exit.** On Windows, a program that crashes (an unhandled exception or fail-fast) can leave its pseudo-console open, so Neovim never reports the exit and the run would stay RUNNING. When the process has ended and the run still shows RUNNING 1.5 seconds later, the monitor finishes it with the process's real exit code. The notification shows crash codes in hex, as Windows tools do (`0xE0434352` for an unhandled .NET exception).
+    - **Code.** Monitoring lives in `lua/user/process-monitor.lua` and the sparkline in `lua/user/sparkline.lua`; neither knows about the other's callers.
 
 ## 10. Planned
 Not implemented yet, in suggested order:

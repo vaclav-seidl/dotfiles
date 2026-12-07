@@ -39,7 +39,7 @@ return {
     build = function(ctx, done)          -- call done after success (nil: just notify)
         ctx.task({ "make" }, { on_success = done })
     end,
-    run = function(ctx) ctx.launch({ "./app" }) end,
+    run = function(ctx) ctx.launch({ command = { "./app" } }) end,
     -- build_run = function(ctx) end,    -- default: build, then run
     -- debug = function(ctx) end,        -- default: start the debugger, no build
     clean = function(ctx) ctx.task({ "make", "clean" }, { operation = "Clean" }) end,
@@ -88,7 +88,7 @@ Every function receives `ctx`, built by `project-mode.context(root)`:
 |---|---|
 | `ctx.root`, `ctx.mode` | project root (the working directory) and mode id |
 | `ctx.task(command, opts)` | build, test or clean as an overseer task with progress, quickfix and output on failure. `opts`: `operation`, `env`, `on_success`, `name` |
-| `ctx.launch(command, env)` | run the program in the shared panel; it accepts input |
+| `ctx.launch({ command, env?, cwd? })` | run a program in the shared panel; it accepts input. Start the program itself, not a launcher (`dotnet run`, `cargo run`), so stop, the process monitor and exit codes see it; resolve what the launcher would start (path, arguments, environment, working directory) in the mode |
 | `ctx.debug(program)` | start the debugger with its program prompt pre-filled |
 | `ctx.debug_config(config)` | start the debugger with a complete nvim-dap configuration |
 | `ctx.target()`, `ctx.choose_target(title, items, auto)` | the `<leader>cpt` selection, saved per project |

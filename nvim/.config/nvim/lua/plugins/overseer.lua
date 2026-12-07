@@ -11,7 +11,7 @@ return {
             -- The standard rows, plus CPU, memory and a CPU sparkline for programs started with Run.
             render = function(task)
                 local lines = require("overseer.render").format_standard(task)
-                local usage = require("user.process-stats").format(task, { sparkline = true })
+                local usage = require("user.process-monitor").format(task, { sparkline = true })
                 if usage then table.insert(lines, { { usage, "Comment" } }) end
                 return lines
             end,

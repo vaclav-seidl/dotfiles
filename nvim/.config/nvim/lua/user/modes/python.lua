@@ -170,9 +170,9 @@ end
 function M.run(ctx)
     local target, message = resolve(ctx)
     if not target then return ctx.warn(message) end
-    if target.kind == "script" then return ctx.launch(in_env(ctx, { target.name })) end
-    if target.kind == "module" then return ctx.launch(in_env(ctx, { "python", "-m", target.module })) end
-    ctx.launch(in_env(ctx, { "python", target.path }))
+    if target.kind == "script" then return ctx.launch({ command = in_env(ctx, { target.name }) }) end
+    if target.kind == "module" then return ctx.launch({ command = in_env(ctx, { "python", "-m", target.module }) }) end
+    ctx.launch({ command = in_env(ctx, { "python", target.path }) })
 end
 
 -- Running needs no build: uv syncs by itself, and <leader>cb syncs the others.

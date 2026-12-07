@@ -186,9 +186,11 @@ function M.context(root)
                 end,
             })
         end
-        --- Run the program in the shared panel; it accepts keyboard input. cwd defaults to the root.
-        function ctx.launch(command, env, cwd)
-            output().run(root, command, { spawn = command_args(command), env = env, cwd = cwd })
+        --- Run a program in the shared panel; it accepts keyboard input. The spec names the
+        --- program itself (not a launcher such as `dotnet run`), so stop, the process monitor
+        --- and exit codes see it: { command = { program, args... }, env = {}?, cwd = root? }.
+        function ctx.launch(spec)
+            output().run(root, spec.command, { spawn = command_args(spec.command), env = spec.env, cwd = spec.cwd })
         end
         --- Call on_choice with the only item, or let the user choose among several.
         function ctx.choose(items, prompt, on_choice)

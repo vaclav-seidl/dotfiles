@@ -62,7 +62,7 @@ return {
     run = function(ctx)
         local manager = require("user.project-mode").tool(ctx.root)
         if vim.fn.executable(manager) ~= 1 then return ctx.warn(manager .. " is unavailable") end
-        ctx.launch(script(ctx, "start"))
+        ctx.launch({ command = script(ctx, "start") })
     end,
 
     -- No build first: the debugger starts directly (Node and browser configurations).

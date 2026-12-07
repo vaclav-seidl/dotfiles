@@ -204,7 +204,7 @@ local function run_any(ctx)
         end
     end
     if #binaries == 0 then return ctx.warn("Build a Cargo executable first") end
-    ctx.choose(binaries, "Select built Cargo executable", function(path) ctx.launch({ path }) end)
+    ctx.choose(binaries, "Select built Cargo executable", function(path) ctx.launch({ command = { path } }) end)
 end
 
 -- Actions -----------------------------------------------------------------------
@@ -236,7 +236,7 @@ function M.run(ctx)
     local paths, recorded = executables(ctx, target, name)
     if not recorded and not target and name == "dev" then return run_any(ctx) end
     if #paths == 0 then return ctx.warn("Build an executable with the " .. name .. " profile first") end
-    ctx.choose(paths, "Select built Cargo executable", function(path) ctx.launch({ path }) end)
+    ctx.choose(paths, "Select built Cargo executable", function(path) ctx.launch({ command = { path } }) end)
 end
 
 function M.debug(ctx)

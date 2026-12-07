@@ -302,8 +302,11 @@ function M.run(ctx)
     local cmake, config = plugin()
     local path = launch_path()
     if path and vim.fn.executable(path) == 1 then
-        ctx.launch(vim.list_extend({ path }, cmake.get_launch_args()), environment(cmake.get_run_environment()),
-            working_directory(config.launch_target))
+        ctx.launch({
+            command = vim.list_extend({ path }, cmake.get_launch_args()),
+            env = environment(cmake.get_run_environment()),
+            cwd = working_directory(config.launch_target),
+        })
     else
         ctx.warn("Select and build a CMake executable first")
     end

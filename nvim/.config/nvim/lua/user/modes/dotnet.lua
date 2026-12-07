@@ -42,6 +42,106 @@ local function pick_target(ctx)
     end
 end
 
+-- Split a command line into arguments; double quotes group words and are removed.
+local function split_arguments(text)
+    local args, current, quoted = {}, nil, false
+    for char in (text or ""):gmatch(".") do
+        if char == '"' then
+            quoted, current = not quoted, current or ""
+        elseif char:match("%s") and not quoted then
+            if current then args[#args + 1], current = current, nil end
+        else
+            current = (current or "") .. char
+        end
+    end
+    if current then args[#args + 1] = current end
+    return args
+end
+
+-- The launch profile dotnet run would use: the first "Project" profile, in file order, in
+-- the project's Properties/launchSettings.json; nil without one.
+local function launch_profile(project_dir)
+    local file = io.open(vim.fs.joinpath(project_dir, "Properties", "launchSettings.json"), "r")
+    if not file then return end
+    -- Visual Studio writes the file with a UTF-8 byte-order mark, which the decoder rejects.
+    local text = file:read("*a"):gsub("^\239\187\191", "")
+    file:close()
+    local ok, settings = pcall(vim.json.decode, text)
+    if not ok or type(settings) ~= "table" or type(settings.profiles) ~= "table" then return end
+    -- Decoded JSON keeps no key order, so order the profiles by where they appear.
+    local section = text:find('"profiles"%s*:') or 1
+    local first, first_at
+    for name, profile in pairs(settings.profiles) do
+        local at = text:find('"' .. vim.pesc(name) .. '"%s*:', section)
+        if type(profile) == "table" and profile.commandName == "Project" and at and (not first_at or at < first_at) then
+            first, first_at = profile, at
+            first.name = name
+        end
+    end
+    return first
+end
+
+-- MSBuild properties of a project; multi-targeted projects use their first framework,
+-- like dotnet run without --framework would ask for.
+local run_properties = "OutputType,TargetFramework,TargetFrameworks,TargetPath,RunCommand,RunArguments,RunWorkingDirectory"
+local function evaluate(ctx, project, framework, on_done)
+    local query = { "dotnet", "msbuild", project, "-nologo", "-getProperty:" .. run_properties }
+    if framework then query[#query + 1] = "-property:TargetFramework=" .. framework end
+    ctx.capture(query, function(output)
+        local ok, evaluation = pcall(vim.json.decode, output)
+        if not ok or type(evaluation) ~= "table" or not evaluation.Properties then
+            return ctx.warn("Could not evaluate " .. project)
+        end
+        local properties = evaluation.Properties
+        if not framework and properties.TargetFramework == "" and properties.TargetFrameworks ~= "" then
+            return evaluate(ctx, project, properties.TargetFrameworks:match("^[^;]+"), on_done)
+        end
+        on_done(properties)
+    end)
+end
+
+-- What dotnet run would start for a project, started directly instead of through the
+-- dotnet run launcher, so Run, Stop and the resource usage see the program itself.
+-- Calls on_ready({ command, args, cwd, env, program, profile }): args are the program's
+-- own arguments and program is the assembly, both for the debugger.
+local function launch_spec(ctx, project, on_ready)
+    evaluate(ctx, project, nil, function(properties)
+        if properties.OutputType ~= "Exe" and properties.OutputType ~= "WinExe" then
+            return ctx.warn("Select an executable C# project with <leader>cpt")
+        end
+        local project_dir = vim.fs.dirname(vim.fs.joinpath(ctx.root, project))
+        local profile = launch_profile(project_dir)
+        local env, program_args = {}, {}
+        local cwd = properties.RunWorkingDirectory ~= "" and properties.RunWorkingDirectory or project_dir
+        if profile then
+            for key, value in pairs(type(profile.environmentVariables) == "table" and profile.environmentVariables or {}) do
+                env[key] = tostring(value)
+            end
+            -- dotnet run passes applicationUrl as ASPNETCORE_URLS unless the profile sets it.
+            if type(profile.applicationUrl) == "string" and not env.ASPNETCORE_URLS then
+                env.ASPNETCORE_URLS = profile.applicationUrl
+            end
+            if type(profile.commandLineArgs) == "string" then
+                program_args = split_arguments(profile.commandLineArgs)
+            end
+            if type(profile.workingDirectory) == "string" then
+                cwd = vim.fs.joinpath(project_dir, profile.workingDirectory)
+            end
+        end
+        -- RunArguments are for RunCommand (e.g. `exec app.dll` for the dotnet host);
+        -- the profile's arguments are the program's own.
+        local command = vim.list_extend({ properties.RunCommand }, split_arguments(properties.RunArguments))
+        on_ready({
+            command = vim.list_extend(command, program_args),
+            args = program_args,
+            cwd = vim.fs.normalize(cwd),
+            env = env,
+            program = properties.TargetPath,
+            profile = profile and profile.name,
+        })
+    end)
+end
+
 -- Without a selection, offer every C# project below the root.
 local function run_any(ctx)
     if vim.fn.executable("dotnet") ~= 1 then return ctx.warn("dotnet is unavailable") end
@@ -58,7 +158,7 @@ local function run_any(ctx)
     if #projects == 0 then return ctx.warn("No C# project found in " .. ctx.root) end
     table.sort(projects)
     ctx.choose(projects, "Select .NET startup project", function(path)
-        ctx.launch({ "dotnet", "run", "--no-build", "--project", path })
+        launch_spec(ctx, path, ctx.launch)
     end)
 end
 
@@ -68,21 +168,7 @@ local function run(ctx)
     if vim.fn.filereadable(vim.fs.joinpath(ctx.root, target.id)) ~= 1 then
         return ctx.warn("Selected C# project is missing. Use <leader>cpt to select another project.")
     end
-    ctx.capture({
-        "dotnet", "msbuild", target.id, "-nologo", "-getProperty:OutputType,TargetFramework,TargetFrameworks",
-    }, function(output)
-        local ok, evaluation = pcall(vim.json.decode, output)
-        if not ok or not evaluation.Properties then return ctx.warn("Could not evaluate " .. target.id) end
-        local properties = evaluation.Properties
-        if properties.OutputType ~= "Exe" and properties.OutputType ~= "WinExe" then
-            return ctx.warn("Select an executable C# project with <leader>cpt")
-        end
-        local command = { "dotnet", "run", "--no-build", "--project", target.id }
-        if properties.TargetFramework == "" and properties.TargetFrameworks ~= "" then
-            vim.list_extend(command, { "--framework", properties.TargetFrameworks:match("^[^;]+") })
-        end
-        ctx.launch(command)
-    end)
+    launch_spec(ctx, target.id, ctx.launch)
 end
 
 local function build(ctx, done)
@@ -126,8 +212,18 @@ return {
         local target = selected(ctx)
         build(ctx, function()
             if not target then return ctx.debug() end
-            ctx.capture({ "dotnet", "msbuild", target.id, "-nologo", "-getProperty:TargetPath" },
-                function(path) ctx.debug(vim.trim(path)) end)
+            -- The assembly with the run's arguments, environment and working directory.
+            launch_spec(ctx, target.id, function(spec)
+                ctx.debug_config({
+                    name = "Debug " .. vim.fn.fnamemodify(target.id, ":t:r"),
+                    type = "coreclr",
+                    request = "launch",
+                    program = spec.program,
+                    args = spec.args,
+                    cwd = spec.cwd,
+                    env = spec.env,
+                })
+            end)
         end)
     end,
     clean = function(ctx)

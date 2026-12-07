@@ -1,8 +1,11 @@
--- CPU and memory of programs started from Neovim, sampled once a second while any of
--- them runs. Only the started process is measured, not processes it starts.
---   Windows: Win32 API through LuaJIT's FFI (no helper processes).
---   Linux:   /proc/<pid>/stat and /proc/<pid>/statm.
---   Others:  nothing is reported.
+-- Watches programs started from Neovim, once a second while any of them runs:
+--   - CPU and private memory, with a CPU history for a sparkline. Only the started process
+--     is measured, not processes it starts.
+--   - Exit: on Windows, a program that crashes (unhandled exception, fail-fast) can leave its
+--     pseudo-console open, so Neovim never reports the exit and the task stays RUNNING. When
+--     the process has ended but the task still runs, finish the task with the real exit code.
+-- Platforms: Windows through the Win32 API (LuaJIT FFI, no helper processes); Linux through
+-- /proc (exits are reported reliably there); other systems are not watched.
 -- Callers: track(task) after starting an overseer task, then format(task) to display it.
 local M = {}
 
@@ -10,7 +13,7 @@ local ffi = require("ffi")
 local INTERVAL_MS = 1000
 local HISTORY = 20 -- samples kept for the sparkline
 
----@class ProcessStats.Entry
+---@class ProcessMonitor.Entry
 ---@field task overseer.Task
 ---@field pid integer
 ---@field handle? ffi.cdata* Windows process handle
@@ -19,18 +22,20 @@ local HISTORY = 20 -- samples kept for the sparkline
 ---@field cpu? number percent of the whole machine
 ---@field memory? number private bytes (allocated by the process alone, in RAM or swapped out)
 ---@field history number[] recent cpu values
+---@field exited_at? number wall seconds when the process was first seen ended
 
-local entries = {} ---@type table<integer, ProcessStats.Entry> by task id
+local entries = {} ---@type table<integer, ProcessMonitor.Entry> by task id
 local timer
 local cores = math.max(vim.uv.available_parallelism(), 1)
 
 -- Platforms ---------------------------------------------------------------------
 
----@class ProcessStats.Platform
----@field open fun(entry: ProcessStats.Entry): boolean
----@field cpu_seconds fun(entry: ProcessStats.Entry): number?
----@field memory_bytes fun(entry: ProcessStats.Entry): number?
----@field close fun(entry: ProcessStats.Entry)
+---@class ProcessMonitor.Platform
+---@field open fun(entry: ProcessMonitor.Entry): boolean
+---@field cpu_seconds fun(entry: ProcessMonitor.Entry): number?
+---@field memory_bytes fun(entry: ProcessMonitor.Entry): number?
+---@field close fun(entry: ProcessMonitor.Entry)
+---@field exit_code? fun(entry: ProcessMonitor.Entry): integer? the code once the process has ended
 
 local function windows()
     -- Own type names, so other plugins' declarations of the Win32 types do not clash.
@@ -51,6 +56,7 @@ local function windows()
         "int GetProcessTimes(void *handle, process_stats_filetime *creation, process_stats_filetime *exit,"
             .. " process_stats_filetime *kernel, process_stats_filetime *user);",
         "int K32GetProcessMemoryInfo(void *handle, process_stats_memory *counters, uint32_t size);",
+        "int GetExitCodeProcess(void *handle, uint32_t *code);",
     }) do
         pcall(ffi.cdef, declaration)
     end
@@ -60,6 +66,8 @@ local function windows()
     local creation, exit = ffi.new("process_stats_filetime"), ffi.new("process_stats_filetime")
     local kernel, user = ffi.new("process_stats_filetime"), ffi.new("process_stats_filetime")
     local memory = ffi.new("process_stats_memory")
+    local exit_code = ffi.new("uint32_t[1]")
+    local STILL_ACTIVE = 259
     local function seconds(time) return (time.high * 4294967296 + time.low) / 1e7 end -- 100 ns units
 
     return {
@@ -82,6 +90,11 @@ local function windows()
         close = function(entry)
             if entry.handle then ffi.C.CloseHandle(entry.handle) end
             entry.handle = nil
+        end,
+        exit_code = function(entry)
+            if ffi.C.GetExitCodeProcess(entry.handle, exit_code) == 0 or exit_code[0] == STILL_ACTIVE then return end
+            local code = tonumber(exit_code[0])
+            return code >= 2 ^ 31 and code - 2 ^ 32 or code -- NTSTATUS-style codes are negative
         end,
     }
 end
@@ -133,7 +146,7 @@ local function linux()
     }
 end
 
-local platform ---@type ProcessStats.Platform|false|nil
+local platform ---@type ProcessMonitor.Platform|false|nil
 local function get_platform()
     if platform == nil then
         local sysname = vim.uv.os_uname().sysname
@@ -159,12 +172,30 @@ local function forget(id)
     end
 end
 
+-- A process that has ended while its task still runs: give the console a moment to report
+-- the exit, then finish the task the way overseer's own exit handler does.
+local EXIT_GRACE_SECONDS = 1.5
+local function finish_if_ended(current, entry, now)
+    local code = current.exit_code and current.exit_code(entry)
+    if not code then return false end
+    entry.exited_at = entry.exited_at or now
+    if now - entry.exited_at < EXIT_GRACE_SECONDS then return true end
+    local task, job = entry.task, entry.task.strategy and entry.task.strategy.job_id
+    ---@diagnostic disable-next-line: invisible
+    task:on_exit(code)
+    if job then pcall(vim.fn.jobstop, job) end
+    return true
+end
+
 local function sample()
     local current = get_platform()
     local now = vim.uv.hrtime() / 1e9
     for id, entry in pairs(entries) do
         if entry.task:is_disposed() or not entry.task:is_running() then
             forget(id)
+        elseif current and finish_if_ended(current, entry, now) then
+            -- Ended: keep the last numbers until the task finishes.
+            require("overseer.task_list").touch(entry.task)
         elseif current then
             local cpu = current.cpu_seconds(entry)
             if cpu and entry.last_cpu and now > entry.last_time then
