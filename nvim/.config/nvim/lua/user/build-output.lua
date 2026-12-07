@@ -180,7 +180,13 @@ end
 function M.progress(root)
     local build = builds[root]
     if not build or not build.task:is_running() then
-        local names = vim.tbl_map(function(task) return (task.name:gsub("^Run ", "")) end, running_programs(root))
+        local stats = require("user.process-stats")
+        local names = vim.tbl_map(function(task)
+            local program = type(task.cmd) == "table" and task.cmd[1]
+            local label = program and vim.fs.basename(program) or (task.name:gsub("^Run ", ""))
+            local usage = stats.format(task, { compact = true })
+            return usage and (label .. " " .. usage) or label
+        end, running_programs(root))
         return #names > 0 and ("▶ " .. table.concat(names, ", ")) or nil
     end
     local frame = spinner[math.floor(vim.uv.now() / 100) % #spinner + 1]
@@ -325,6 +331,7 @@ function M.run(root, command, opts)
     end))
     local ok, err = pcall(task.start, task)
     if not ok then return M.warn("Could not start " .. name .. ": " .. tostring(err)) end
+    require("user.process-stats").track(task)
     show_started(task)
     redraw_while_running()
 end

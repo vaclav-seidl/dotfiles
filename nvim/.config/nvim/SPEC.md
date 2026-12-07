@@ -32,6 +32,8 @@
     - `<leader>w` Windows
 
   Under Build and Run, use descriptions for the configuration and target pickers that apply across supported build systems.
+
+  Each leader group shows its own Nerd Font icon and color, and every icon is separated from its label by a space. Icons come from `mini.icons`; the terminal needs a Nerd Font (on Windows Terminal, a fallback font such as `Symbols Nerd Font Mono` is enough).
 - **2.2** `<leader>ff` opens a project-wide file search. Show the filename first and preserve its nearest parent directories when an overlong path is shortened. In Snacks, `F4` toggles the preview to give results more room.
 - **2.3** `<leader>fg` opens a project-wide text search.
 - **2.4** `<leader>fb` opens a list of open buffers.
@@ -144,7 +146,7 @@
 - **3.5** Angular: completion, navigation and diagnostics also work inside component templates.
 - **3.6** Avalonia: `.axaml` files get XML highlighting, completion and validation.
 - **3.7** Debugging, for C++, Rust and .NET executables, Python programs and TypeScript (Node and browser): breakpoints, stepping, variable inspection and call stack.
-    - **3.7.1** `<leader>dc` continues a running debug session. Without one, it saves files and builds the selected target and configuration (CMake, Cargo, .NET). The debugger starts only if the build succeeds. The program prompt is pre-filled with the executable or assembly just built.
+    - **3.7.1** `<leader>dc` continues a running debug session. Without one, it saves files and builds the selected target and configuration (CMake, Cargo, .NET). The debugger starts only if the build succeeds. The program prompt is pre-filled with the executable or assembly just built. CMake starts the selected executable directly, without the prompt, with its launch arguments, the profile's environment (3.8.7) and the target's working directory (3.8.8).
     - **3.7.2** Node and Python projects, and files outside a supported project, skip the build and start the debugger directly.
 - **3.8** CMake projects:
     - **3.8.1** Save multiple named configurations ("profiles") per project and switch between them, as in CLion. A profile is a visible configure preset in `CMakeUserPresets.json`, plus the first build preset that points at it (for options such as parallel jobs).
@@ -153,6 +155,15 @@
     - **3.8.4** Navigation and diagnostics follow the selected profile.
     - **3.8.5** Toolchains (switching compilers and kits) are not supported yet.
     - **3.8.6** Do not draw CMake target names over the editor (cmake-tools' virtual text). The targets that contain the current file are listed in the project info instead (9.15).
+    - **3.8.7** The selected profile applies to every command, not only those CMake runs with `--preset`:
+        - Its `environment` (such as a toolchain's `bin` on `PATH`) applies to builds, cleans, tests, and the programs run or debugged.
+        - Its `binaryDir` is the build directory, even before cmake-tools has configured the profile.
+        - A profile restored without its build preset gets it back before the next build.
+    - **3.8.8** A profile can give each target a working directory in its vendor data, inherited like its other fields. Run (9.3) and debug (3.7.1) start the target there; targets without one start in the project root:
+
+        ```json
+        "vendor": { "nvim": { "workingDirectories": { "app": "${sourceDir}/bin/app" } } }
+        ```
 
 ## 4. Git
 - **4.1** Group Git shortcuts under Git (`<leader>g`):
@@ -218,10 +229,12 @@
     - The latest output line, truncated.
     - The operation name.
 
+  Without a build, the section lists the running programs (9.3) with their CPU and private memory (9.18), such as `▶ server.exe 2% 180 MB, app.exe 14% 420 MB`.
+
   Escape `%` so the statusline never fails to render.
 
 ## 8. Tools
-- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.pairs`, `todo-comments.nvim`, `grug-far.nvim`, `gitsigns.nvim`.
+- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.icons`, `mini.pairs`, `todo-comments.nvim`, `grug-far.nvim`, `gitsigns.nvim`.
 - **8.2** C++: `clangd`, `codelldb`.
 - **8.3** QML: `qmlls`.
 - **8.4** CMake: `neocmakelsp`. Its global settings live in `~/.config/neocmakelsp/config.toml`, tracked in these dotfiles; a project's `.neocmake.toml` overrides them. Raise `line_max_words` to effectively disable the line-length lint (C0301).
@@ -244,17 +257,17 @@
     | `<leader>cpt` | project or target (9.6) |
     | `<leader>cpi` | project info (9.15) |
 - **9.2** `<leader>cb` builds the current project. When a target or project and configuration can be selected, use both selections for the build.
-- **9.3** `<leader>cc` builds the current project, then runs the selected executable if the build succeeds. A program runs as an `overseer.nvim` task in the shared output panel (9.9), which opens as soon as it starts with the cursor in its output window, in normal mode: `q` or `Esc` dismisses it at once, and `i` types input. A project has one run slot separate from its build slot: a running program never blocks a build, and starting a new run stops the previous one. While it runs, the statusline progress section shows `▶` and the command (7.5). When it ends, a notification reports success or the exit code; its output is not parsed into the quickfix list.
+- **9.3** `<leader>cc` builds the current project, then runs the selected executable if the build succeeds. A program runs as an `overseer.nvim` task in the shared output panel (9.9), which opens as soon as it starts with the cursor in its output window, in normal mode: `q` or `Esc` dismisses it at once, and `i` types input. Each program has its own run slot, separate from the build slot: a running program never blocks a build, a server keeps running while a client starts, and running the same program again stops and replaces it. While programs run, the statusline progress section lists them (7.5). `<leader>ck` always opens a Snacks picker of everything running in the project (the build, test or task, and each program) and stops the one chosen. When it ends, a notification reports success or the exit code; its output is not parsed into the quickfix list.
 - **9.4** `<leader>cr` runs the previously built executable for the selected target and configuration.
 - **9.5** `<leader>cpc` opens a configuration picker for the active build system. List CMake profiles (3.8), C# configurations from the solution (`.sln` or `.slnx`) or standalone `.csproj`, and Cargo profiles (`dev`, `release`, and any custom profiles defined at the workspace root). The selected configuration applies to build, run, navigation, and diagnostics. Honor solution-to-project configuration mappings for C#.
 - **9.6** `<leader>cpt` opens a picker for what to build. List CMake targets, C# projects in the solution, or Cargo targets identified by workspace package and target name. A standalone C# project is selected automatically. Use the selection with the active configuration for subsequent builds and runs. Libraries can be built, and run commands require an executable target or project.
-- **9.7** Run commands from the project root. Builds, cleans, tests and tasks run as `overseer.nvim` tasks in the background, one at a time per project, and report the result in a notification. Cargo builds show readable output; a quick second pass with `--message-format=json` afterwards finds the built executables.
+- **9.7** Run commands from the project root; a CMake program starts in its target's working directory when the profile sets one (3.8.8). Builds, cleans, tests and tasks run as `overseer.nvim` tasks in the background, one at a time per project, and report the result in a notification. Cargo builds show readable output; a quick second pass with `--message-format=json` afterwards finds the built executables.
 - **9.8** Use `snacks.nvim` picker windows for `<leader>cpc` and `<leader>cpt` across supported build systems. Show the active selection when opening either picker.
 - **9.9** Build output and errors work the same way for every supported build system:
     - **On failure.** The output panel opens only when a build fails. If the output contains error locations in project files, the quickfix list opens instead.
     - **Quickfix.** Each project keeps one quickfix list that every run reuses. A run with errors replaces it and makes it current. A clean run empties it without adding a list or switching away from another list, such as grep results. Error locations are parsed with the active mode's patterns, then generic `file:line:col` and `file:line` ones.
-    - **Output shortcuts.** `<leader>co` opens the latest output for the project, including output from successful builds. `<leader>ce` searches and jumps to the last build's errors and warnings with Snacks; when there are none, it opens the output instead. `]q` and `[q` move through quickfix entries. `<leader>cl` opens the panel focused on the most recent program run.
-    - **Output panel.** The panel docks at the bottom: the task list on the left, the output on the right. `q`, `Esc` (normal mode) or `:q` in either window closes the whole panel.
+    - **Output shortcuts.** `<leader>co` opens the latest output for the project, including output from successful builds. `<leader>ce` searches and jumps to the last build's errors and warnings with Snacks; when there are none, it opens the output instead. `]q` and `[q` move through quickfix entries. `<leader>cl` opens the panel focused on the most recently started program.
+    - **Output panel.** The panel docks at the bottom: the task list on the left, the output on the right. `q`, `Esc` (normal mode) or `:q` in either window closes the whole panel. Under each running program, the task list adds a dimmed line with its CPU, private memory and a CPU sparkline (9.18).
 - **9.10** `<leader>cx` cleans generated build artifacts through a handler for the active build system. Use the selected configuration and project or package where the build system supports that scope. CMake cleans the active build directory and configuration, Cargo cleans the active profile and selected package, .NET uses `dotnet clean`, and Node runs the project's `clean` script through its package manager when defined. Show the result in the shared build output and report when no clean handler is available.
 - **9.11** Save all modified file-backed buffers before building, running, testing, or starting a debugger. If a file cannot be saved, report the failure and stop the action. Leave unnamed and scratch buffers open.
 - **9.12** Group test shortcuts under Test (`<leader>T`) in which-key. `<leader>Ta` runs all tests, `<leader>Tn` runs the test nearest the cursor (or its enclosing class, module, or suite), and `<leader>Tl` reruns the last test request. Use a test handler for each build system: CMake builds and then runs CTest with the active configuration, Cargo runs `cargo test` with the selected package and profile, .NET runs `dotnet test` for the project that owns the current file, and Node runs the `test` script through its package manager. Show the output in the shared build output and add failure locations to the quickfix list.
@@ -314,12 +327,20 @@
     - **`<leader>cx`** removes `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, and `build`, `dist` and `*.egg-info` at the root, never `.venv`, listing what it removed.
     - **Project info** adds the tool and its version, the environment and its Python version, and the entry points. There is no configuration picker yet (10.0).
 
+- **9.18** Resource usage of running programs (shown in 7.5 and 9.9):
+    - **Sampling.** Once a second, only while a program started with Run is running. Only the started process is measured, not processes it starts.
+    - **CPU** is the share of the whole machine, as in Task Manager: one full core on a 32-core machine is 3%.
+    - **Memory** is private memory: what the program allocated for itself, in RAM or swapped out, without shared libraries. On Windows, the private commit (private bytes); on Linux, private and swapped pages from `/proc/<pid>/smaps_rollup`.
+    - **Sparkline.** The last 20 CPU samples as block characters (`▁▂▃▄▅▆▇█`), scaled to at least 10% so an idle program stays flat.
+    - **Platforms.** Windows reads the process through the Win32 API (LuaJIT FFI) and Linux reads `/proc`, so sampling starts no helper processes. Other systems show no numbers.
+    - **Code.** Sampling lives in `lua/user/process-stats.lua` and the sparkline in `lua/user/sparkline.lua`; neither knows about the other's callers.
+
 ## 10. Planned
 Not implemented yet, in suggested order:
 - **10.0** Python: choose the interpreter or virtual environment with `<leader>cpc` (today the project's `.venv`, or Poetry's environment, is used).
 - **10.3** Formatters per language (`conform.nvim`), still on demand only, per 3.3.8.
 - **10.4** A test explorer with per-test results and running or debugging a single test from the gutter (`neotest`).
-- **10.5** Saved run configurations per target: arguments, environment, and working directory.
+- **10.5** Saved run configurations per target: arguments, and for modes other than CMake (which has 3.8.7 and 3.8.8), environment and working directory.
 - **10.6** Debugger polish: conditional breakpoints and logpoints, breakpoints kept across restarts, inline variable values.
 - **10.8** CMake toolchains (3.8.5).
 - **10.9** `<leader>ch` goes to the related file: it jumps directly with one partner and opens a Snacks picker with several. Each mode (9.16) supplies its own rule:
