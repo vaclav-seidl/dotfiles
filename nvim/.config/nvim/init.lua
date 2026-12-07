@@ -1,3 +1,8 @@
+-- No remote plugins: skip the language providers.
+for _, provider in ipairs({ "python3", "node", "perl", "ruby" }) do
+    vim.g["loaded_" .. provider .. "_provider"] = 0
+end
+
 -- Plugin manager
 require('config.lazy')
 
@@ -73,20 +78,21 @@ vim.keymap.set("n", "<leader>aq", function() require("user.ai-quota").show() end
 -- Which key
 local wk = require("which-key")
 wk.add({
-  { "<leader>f", group = "Find" },
-  { "<leader>l", group = "lazy" },
-  { "<leader>c", group = "Build and run" },
-  { "<leader>cp", group = "Project" },
-  { "<leader>t", group = "Tools" },
-  { "<leader>u", group = "Toggle" },
-  { "<leader>T", group = "Test" },
-  { "<leader>w", group = "Windows" },
-  { "<leader>a", group = "AI", mode = { "n", "x" } },
-  { "<leader>g", group = "Git", mode = { "n", "x" } },
+  -- Group icons are Nerd Font glyphs (names in comments).
+  { "<leader>f", group = "Find", icon = { icon = "\u{f002}", color = "green" } },             -- fa-search
+  { "<leader>l", group = "lazy", icon = { icon = "\u{f04b2}", color = "blue" } },             -- md-sleep
+  { "<leader>c", group = "Build and run", icon = { icon = "\u{f085}", color = "cyan" } },     -- fa-gears
+  { "<leader>cp", group = "Project", icon = { icon = "\u{f07b}", color = "yellow" } },        -- fa-folder
+  { "<leader>t", group = "Tools", icon = { icon = "\u{f0ad}", color = "orange" } },           -- fa-wrench
+  { "<leader>u", group = "Toggle", icon = { icon = "\u{f205}", color = "yellow" } },          -- fa-toggle_on
+  { "<leader>T", group = "Test", icon = { icon = "\u{f0668}", color = "red" } },              -- md-test_tube
+  { "<leader>w", group = "Windows", icon = { icon = "\u{eb7f}", color = "blue" } },           -- cod-window
+  { "<leader>a", group = "AI", mode = { "n", "x" }, icon = { icon = "\u{f06a9}", color = "purple" } }, -- md-robot
+  { "<leader>g", group = "Git", mode = { "n", "x" }, icon = { icon = "\u{e702}", color = "orange" } },  -- dev-git
 
   -- Hide other keys, couldn't find a way to do it automatically in non-hackish way
   { "<leader>A", hidden=true},
-  { "<leader>d", group = "Debug" },
+  { "<leader>d", group = "Debug", icon = { icon = "\u{ead8}", color = "red" } },              -- cod-debug
   { "<leader>D", hidden=true},
   { "<leader>J", hidden=true},
   { "<leader>?", hidden=true},

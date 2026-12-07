@@ -11,6 +11,7 @@ local editor = {
         },
     },
     mason = { "tree-sitter-cli" },
+    parsers = { "regex" }, -- Snacks picker highlights regex patterns
     filetypes = { "lua", "markdown" },
 }
 
