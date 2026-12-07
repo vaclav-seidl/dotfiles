@@ -94,8 +94,42 @@ function M.last(root)
     return { name = build.title, status = build.task.status, errors = #build.items }
 end
 
+-- Programs started with Run that are still running, newest first.
+local function running_programs(root)
+    local list = {}
+    for _, task in pairs(runs[root] or {}) do
+        if not task:is_disposed() and task:is_running() then list[#list + 1] = task end
+    end
+    table.sort(list, function(a, b) return a.id > b.id end)
+    return list
+end
+
+-- The most recently started program, running or not.
+local function latest_run(root)
+    local newest
+    for _, task in pairs(runs[root] or {}) do
+        if not task:is_disposed() and (not newest or task.id > newest.id) then newest = task end
+    end
+    return newest
+end
+
+--- Pick what to stop: the running build, test or task, and each running program.
 function M.stop(root)
-    if M.running(root) then builds[root].task:stop() end
+    local items = {}
+    if M.running(root) then
+        local build = builds[root]
+        items[1] = { task = build.task, label = build.operation .. ": " .. build.title }
+    end
+    for _, task in ipairs(running_programs(root)) do
+        items[#items + 1] = { task = task, label = "Run: " .. task.name:gsub("^Run ", "") }
+    end
+    if #items == 0 then return M.warn("Nothing is running in this project") end
+    vim.ui.select(items, {
+        prompt = "Stop",
+        format_item = function(item) return item.label end,
+    }, function(item)
+        if item then item.task:stop() end
+    end)
 end
 
 function M.after_success(root, callback)
@@ -146,8 +180,8 @@ end
 function M.progress(root)
     local build = builds[root]
     if not build or not build.task:is_running() then
-        local run = runs[root]
-        return run and not run:is_disposed() and run:is_running() and ("▶ " .. run.name:gsub("^Run ", "")) or nil
+        local names = vim.tbl_map(function(task) return (task.name:gsub("^Run ", "")) end, running_programs(root))
+        return #names > 0 and ("▶ " .. table.concat(names, ", ")) or nil
     end
     local frame = spinner[math.floor(vim.uv.now() / 100) % #spinner + 1]
     if build.total and build.total > 0 then
@@ -256,12 +290,15 @@ function M.begin(root)
     follow_up[root] = nil
 end
 
---- Run a program as an overseer task in the run slot, replacing (and stopping) the previous
---- run. The panel opens with the cursor in the output; press i to type, q or Esc to close.
+--- Run a program as an overseer task. Each program has its own slot, so a server keeps
+--- running while a client starts; running the same program again replaces (and stops) it.
+--- The panel opens with the cursor in the output; press i to type, q or Esc to close.
 function M.run(root, command, opts)
     opts = opts or {}
     local overseer = require("overseer")
-    local previous = runs[root]
+    local program = command[1]
+    runs[root] = runs[root] or {}
+    local previous = runs[root][program]
     if previous and not previous:is_disposed() then
         if previous:is_running() then vim.notify("Stopped the previous run", vim.log.levels.INFO, { title = "Run" }) end
         previous:dispose(true)
@@ -270,15 +307,15 @@ function M.run(root, command, opts)
     local task = overseer.new_task({
         name = name,
         cmd = opts.spawn or command,
-        cwd = root,
+        cwd = opts.cwd or root,
         env = opts.env,
         components = { "on_exit_set_status" },
     })
-    runs[root] = task
+    runs[root][program] = task
     if not follow_up[root] then last[root] = function() M.run(root, command, opts) end end
     follow_up[root] = nil
     task:subscribe("on_complete", vim.schedule_wrap(function(_, status)
-        if runs[root] ~= task or status == overseer.STATUS.CANCELED then return end
+        if runs[root][program] ~= task or status == overseer.STATUS.CANCELED then return end
         if task.exit_code == 0 then
             vim.notify(name .. " finished", vim.log.levels.INFO, { title = "Run" })
         else
@@ -293,8 +330,8 @@ function M.run(root, command, opts)
 end
 
 function M.run_log(root)
-    local run = runs[root]
-    if not run or run:is_disposed() then return M.warn("No run output for this project") end
+    local run = latest_run(root)
+    if not run then return M.warn("No run output for this project") end
     require("overseer").open({ enter = true, focus_task_id = run.id })
 end
 

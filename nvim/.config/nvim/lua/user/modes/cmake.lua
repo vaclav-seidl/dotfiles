@@ -204,6 +204,42 @@ local function project_presets(root)
     return presets.exists(root) and presets:parse(root) or nil
 end
 
+-- The selected profile (configure preset), if the project has presets.
+local function profile()
+    local name = plugin().get_configure_preset()
+    local presets = name and project_presets(vim.uv.cwd())
+    return presets and presets:get_configure_preset(name)
+end
+
+-- cmake-tools' environment plus the selected profile's (e.g. a MinGW toolchain on PATH).
+-- CMake applies a preset's environment only to --preset commands; plain builds, CTest and
+-- the built program need it too.
+local function environment(base)
+    local preset = profile()
+    return vim.tbl_extend("force", preset and preset.environment or {}, base or {})
+end
+
+-- The profile's binaryDir. cmake-tools reports its own default (out/${variant:buildType})
+-- until it has configured the profile, so read the preset first.
+local function build_directory()
+    local preset = profile()
+    local directory = preset and preset.binaryDirExpanded
+    if directory then return vim.fs.normalize(vim.fs.joinpath(vim.uv.cwd(), directory)) end
+    return tostring(plugin().get_build_directory())
+end
+
+-- Where to run or debug a target, from the profile's vendor data (nil: the project root):
+--   "vendor": { "nvim": { "workingDirectories": { "<target>": "${sourceDir}/..." } } }
+local function working_directory(target)
+    local preset = profile()
+    local vendor = preset and inherited(preset, "vendor")
+    local directories = type(vendor) == "table" and vendor.nvim and vendor.nvim.workingDirectories
+    local directory = target and directories and directories[target]
+    if type(directory) ~= "string" then return end
+    local root = vim.uv.cwd()
+    return vim.fs.normalize((directory:gsub("%${sourceDir}", function() return root end)))
+end
+
 -- A profile is a visible configure preset, plus the first build preset that points at it.
 local function select_profile(presets, name)
     local _, config = plugin()
@@ -244,12 +280,16 @@ function M.build(ctx, done)
             end)
         end)
     end
+    -- A profile chosen outside the mode (or restored by cmake-tools) has no build preset yet.
+    if presets and not cmake.get_build_preset() and profile() then
+        select_profile(presets, cmake.get_configure_preset())
+    end
     if presets and not cmake.get_build_preset() then
-        local command = { "cmake", "--build", tostring(cmake.get_build_directory()) }
+        local command = { "cmake", "--build", build_directory() }
         local configuration = cmake.get_build_type()
         if configuration then vim.list_extend(command, { "--config", configuration }) end
         if target then vim.list_extend(command, { "--target", target }) end
-        ctx.task(command, { on_success = done, env = cmake.get_build_environment() })
+        ctx.task(command, { on_success = done, env = environment(cmake.get_build_environment()) })
     else
         cmake.build({ target = target }, function(result)
             if target then config.build_target = { target } end
@@ -259,10 +299,11 @@ function M.build(ctx, done)
 end
 
 function M.run(ctx)
-    local cmake = plugin()
+    local cmake, config = plugin()
     local path = launch_path()
     if path and vim.fn.executable(path) == 1 then
-        ctx.launch(vim.list_extend({ path }, cmake.get_launch_args()), cmake.get_run_environment())
+        ctx.launch(vim.list_extend({ path }, cmake.get_launch_args()), environment(cmake.get_run_environment()),
+            working_directory(config.launch_target))
     else
         ctx.warn("Select and build a CMake executable first")
     end
@@ -282,18 +323,35 @@ end
 
 function M.build_run(ctx) build_then(ctx, function() M.run(ctx) end) end
 
-function M.debug(ctx) build_then(ctx, function() ctx.debug(launch_path()) end) end
+-- A built target starts directly, with the run environment and working directory;
+-- otherwise the debugger asks for the program.
+function M.debug(ctx)
+    build_then(ctx, function()
+        local cmake, config = plugin()
+        local path = launch_path()
+        if not path then return ctx.debug() end
+        ctx.debug_config({
+            name = "Debug " .. config.launch_target,
+            type = "codelldb",
+            request = "launch",
+            program = path,
+            args = cmake.get_launch_args(),
+            cwd = working_directory(config.launch_target) or ctx.root,
+            env = environment(cmake.get_run_environment()),
+        })
+    end)
+end
 
 function M.clean(ctx)
     local cmake = plugin()
-    local directory = tostring(cmake.get_build_directory())
+    local directory = build_directory()
     if vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) ~= 1 then
         return ctx.warn("No configured CMake build directory to clean")
     end
     local command = { require("cmake-tools.const").cmake_command, "--build", directory, "--target", "clean" }
     local configuration = cmake.get_build_type()
     if configuration then vim.list_extend(command, { "--config", configuration }) end
-    ctx.task(command, { operation = "Clean", env = cmake.get_build_environment() })
+    ctx.task(command, { operation = "Clean", env = environment(cmake.get_build_environment()) })
 end
 
 function M.configure(ctx)
@@ -348,7 +406,7 @@ M.test = {
     -- Build the configured directory, then CTest with the active configuration.
     commands = function(_, filter)
         local cmake = require("cmake-tools")
-        local directory = tostring(cmake.get_build_directory())
+        local directory = build_directory()
         if vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) ~= 1 then
             return nil, "Build the CMake project once before running tests"
         end
@@ -360,7 +418,7 @@ M.test = {
             vim.list_extend(ctest, { "-C", configuration })
         end
         if filter then vim.list_extend(ctest, { "-R", filter }) end
-        return { build, ctest }, nil, cmake.get_build_environment()
+        return { build, ctest }, nil, environment(cmake.get_build_environment())
     end,
 }
 
@@ -397,7 +455,7 @@ M.lsp = {
                 local root = config.root_dir
                 if root and root == vim.uv.cwd()
                     and vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) == 1 then
-                    local directory = tostring(require("cmake-tools").get_build_directory())
+                    local directory = build_directory()
                     if vim.fn.isdirectory(directory) == 1 then
                         vim.list_extend(command, { "-b", directory })
                     end

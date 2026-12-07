@@ -186,9 +186,9 @@ function M.context(root)
                 end,
             })
         end
-        --- Run the program in the shared panel; it accepts keyboard input.
-        function ctx.launch(command, env)
-            output().run(root, command, { spawn = command_args(command), env = env })
+        --- Run the program in the shared panel; it accepts keyboard input. cwd defaults to the root.
+        function ctx.launch(command, env, cwd)
+            output().run(root, command, { spawn = command_args(command), env = env, cwd = cwd })
         end
         --- Call on_choice with the only item, or let the user choose among several.
         function ctx.choose(items, prompt, on_choice)

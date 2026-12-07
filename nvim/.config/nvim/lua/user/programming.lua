@@ -63,6 +63,7 @@ for _, mapping in ipairs({
     { "o", output.log, "Show last build output" },
     { "e", output.errors, "Find build errors and warnings" },
     { "l", output.run_log, "Show last run output" },
+    { "k", output.stop, "Stop a running build or program" },
     { ".", output.rerun, "Rerun last build, test or task" },
     { "pi", function() require("user.build-status").show() end, "Show project info" },
     { "pm", mode.pick, "Select project mode" },
