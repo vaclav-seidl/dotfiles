@@ -317,6 +317,14 @@ window-rule {
     open-floating true
 }
 
+// SOOS (Wine): main window is fixed-size, so niri floats it by default.
+// Dialogs have other titles and still float.
+window-rule {
+    match app-id="^soos\\.exe$" title="^SOOS$"
+    open-floating false
+    open-maximized-to-edges true
+}
+
 // JetBrains IDEs
 window-rule {
     match app-id="^jetbrains-"
