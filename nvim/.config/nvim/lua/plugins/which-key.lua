@@ -1,7 +1,15 @@
 return {
   "folke/which-key.nvim",
   event = "VeryLazy",
-  dependencies = { { "nvim-mini/mini.icons", opts = {} } },
+  dependencies = { {
+    "nvim-mini/mini.icons",
+    opts = {},
+    config = function(_, opts)
+      require("mini.icons").setup(opts)
+      -- Plugins that only know nvim-web-devicons (codediff's file list) get the same icons.
+      MiniIcons.mock_nvim_web_devicons()
+    end,
+  } },
   config = function(_, opts)
     require("which-key").setup(opts)
     -- Nerd Font icons crowd the label, and which-key trims trailing spaces and has

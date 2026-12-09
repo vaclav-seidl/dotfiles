@@ -192,6 +192,18 @@
 
 ## 5. Review
 - **5.1** Review changes against the last commit in lazygit (`<leader>gg`), where hunks and lines can also be staged. `<leader>gd` jumps to individual changed hunks.
+- **5.2** Review an agent's changes side by side with `codediff.nvim` and comment on lines with `review.nvim` (`lua/plugins/review.lua`), listed under Tools:
+
+    | Key | Action |
+    |---|---|
+    | `<leader>tr` | review uncommitted changes against the last commit |
+    | `<leader>tR` | pick commits to review |
+
+    The file list is a 50-column directory tree (single-child folders joined into one row) with file icons from `mini.icons` and added/removed line counts per file, untracked files included. Its section headers read `Changes (3 +5 -1)`, without a "·".
+
+    In the review, `i` adds a comment on the line, `?` lists the other keys. `Esc` or `q` closes the review from any pane and puts the comments into the prompt of the current Agentic chat (section 6), in the editor tab, without submitting them; with no comments it only closes. Comment popups, the help and the commit picker also close with `Esc`. The clipboard is left alone, and the export preview (`C`) is disabled because it closes only with `q`.
+
+    Build codediff's diff library from source (`./build.sh`) instead of downloading a prebuilt one, and never download its file watcher binary (`CODEDIFF_WATCHER_NO_AUTO_INSTALL`); the review polls for changes instead.
 
 ## 6. LLM
 - **6.1** Supported agents: Codex and Claude, both running locally without an API key.
