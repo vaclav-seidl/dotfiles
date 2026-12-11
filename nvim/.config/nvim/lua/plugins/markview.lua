@@ -3,7 +3,9 @@ return {
     ft = { "markdown", "quarto", "rmd", "typst", "asciidoc", "AgenticChat" },
     config = function(_, opts)
         require("markview").setup(opts)
-        require("user.wide-tables").setup()
+        -- Disabled: suspected trigger of nvim 0.13.0 SIGSEGV in decor_virt_lines
+        -- (conceal_lines + virt_lines while Agentic auto-scrolls). Re-enable once fixed.
+        -- require("user.wide-tables").setup()
         local state = require("markview.state")
         local actions = require("markview.actions")
         vim.api.nvim_create_autocmd("WinResized", {
