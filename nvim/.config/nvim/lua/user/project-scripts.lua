@@ -8,9 +8,15 @@ local last_arguments = {}
 
 local windows = vim.fn.has("win32") == 1
 
+-- Prefer PowerShell 7: Windows PowerShell 5.1 leaves $PSScriptRoot empty in param() defaults.
 local function powershell()
     if vim.fn.executable("pwsh") == 1 then return "pwsh" end
-    if windows then return "powershell" end
+    if not windows then return end
+    -- A Store install puts pwsh on PATH as an app execution alias (a reparse point), which
+    -- executable() does not report; spawning it by full path works.
+    local alias = vim.fs.joinpath(vim.env.LOCALAPPDATA or "", "Microsoft", "WindowsApps", "pwsh.exe")
+    if vim.uv.fs_lstat(alias) then return alias end
+    return "powershell"
 end
 
 -- Interpreter command for a script on this platform, or nil when it cannot run here.
