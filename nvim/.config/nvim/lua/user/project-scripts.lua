@@ -13,9 +13,10 @@ local function powershell()
     if vim.fn.executable("pwsh") == 1 then return "pwsh" end
     if not windows then return end
     -- A Store install puts pwsh on PATH as an app execution alias (a reparse point), which
-    -- executable() does not report; spawning it by full path works.
+    -- executable() and so jobstart() reject; use the versioned exe the alias points to.
     local alias = vim.fs.joinpath(vim.env.LOCALAPPDATA or "", "Microsoft", "WindowsApps", "pwsh.exe")
-    if vim.uv.fs_lstat(alias) then return alias end
+    local target = vim.uv.fs_readlink(alias)
+    if target and vim.fn.executable(target) == 1 then return target end
     return "powershell"
 end
 

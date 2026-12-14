@@ -281,9 +281,12 @@ function M.adopt(root, task, opts)
         if code == 0 and build.after_success then build.after_success() end
     end))
 
-    local ok, err = pcall(task.start, task)
-    if not ok then
-        M.warn("Could not start " .. title .. ": " .. tostring(err))
+    -- start() raises on some failures and returns false on others (e.g. jobstart rejecting the command).
+    local ok, started = pcall(task.start, task)
+    if not ok or started == false then
+        if builds[root] == build then builds[root] = nil end
+        task:dispose(true)
+        M.warn("Could not start " .. title .. (ok and "" or ": " .. tostring(started)))
         if opts.on_exit then opts.on_exit(1) end
         return
     end
