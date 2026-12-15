@@ -71,8 +71,6 @@ require("user.windows")
 
 -- Agentic
 vim.keymap.set("n", "<leader>aa", function() require("agentic").toggle() end, { desc = "Toggle AI chat" })
-vim.keymap.set("n", "<leader>ac", function() require("agentic").switch_provider({ provider = "claude-agent-acp" }) end, { desc = "Switch to Claude" })
-vim.keymap.set("n", "<leader>ax", function() require("agentic").switch_provider({ provider = "codex-acp" }) end, { desc = "Switch to Codex" })
 vim.keymap.set("n", "<leader>aq", function() require("user.ai-quota").show() end, { desc = "Show AI usage limits" })
 
 -- Which key

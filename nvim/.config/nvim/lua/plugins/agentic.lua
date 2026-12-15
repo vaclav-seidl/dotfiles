@@ -11,25 +11,60 @@ return {
             end,
         })
     end,
+    -- <leader>aa lives in init.lua (next to the other global agentic
+    -- shortcuts); lazy.nvim's require hook lazy-loads the plugin on first press.
     keys = {
-        { "<leader>al", function()
-            require("agentic").rotate_layout({ "right", "bottom" })
-        end, desc = "Switch chat between sidebar and wide layout" },
-        { "<leader>as", function() require("agentic").add_selection_or_file_to_context() end,
-            mode = { "n", "x" }, desc = "Add selection or file to chat" },
-        { "<leader>ad", function() require("agentic").add_current_line_diagnostics() end, desc = "Add line diagnostics to chat" },
-        { "<leader>aD", function() require("agentic").add_buffer_diagnostics() end, desc = "Add buffer diagnostics to chat" },
         { "<leader>an", function() require("agentic").new_session() end, desc = "New chat session" },
         { "<leader>aS", function() require("agentic").select_session() end, desc = "Select chat session" },
         { "<leader>ar", function() require("agentic").restore_session() end, desc = "Restore chat session" },
         { "<leader>ak", function() require("agentic").stop_generation() end, desc = "Stop generating" },
+        { "<leader>ap", function() 
+            require("agentic.provider_switcher").switch() 
+        end, desc = "Switch provider" },
+        { "<leader>am", function()
+            local session = require("agentic.session_registry").current()
+            if not session or not session.config_options then
+                vim.notify("No active chat session to switch the model on", vim.log.levels.WARN)
+                return
+            end
+            session.config_options:_show_model_selector()
+        end, desc = "Switch model" },
+        { "<leader>ao", function()
+            local session = require("agentic.session_registry").current()
+            if not session or not session.config_options then
+                vim.notify("No active chat session to open options for", vim.log.levels.WARN)
+                return
+            end
+            session.config_options:_show_options_modal()
+        end, desc = "Open chat options" },
+        { "<leader>ae", function()
+            local session = require("agentic.session_registry").current()
+            if not session or not session.config_options then
+                vim.notify("No active chat session to change the thought level on", vim.log.levels.WARN)
+                return
+            end
+            session.config_options:_show_thought_level_selector()
+        end, desc = "Set thought level" },
     },
     opts = {
-        provider = "codex-acp",
+        provider = "opencode-acp",
         windows = { position = "right" },
+        acp_providers = {
+            ["claude-agent-acp"] = {
+                command = "claude-agent-acp"
+            },
+            ["codex-acp"] = {
+                command = "codex-acp"
+            },
+            ["opencode-acp"] = {
+                command = "opencode",
+                args = { "acp" }
+            }
+        },
         headers = {
             input = function(parts)
-                local header = { parts.title, "options: " .. (vim.g.maplocalleader or "\\") .. "o" }
+                local leader = (vim.g.mapleader or " ")
+                local header = { parts.title, "options: " .. leader .. "ao  " .. leader .. "ae" }
                 header[#header + 1] = parts.context
                 header[#header + 1] = parts.suffix
                 return table.concat(header, " | ")

@@ -206,26 +206,27 @@
     Build codediff's diff library from source (`./build.sh`) instead of downloading a prebuilt one, and never download its file watcher binary (`CODEDIFF_WATCHER_NO_AUTO_INSTALL`); the review polls for changes instead.
 
 ## 6. LLM
-- **6.1** Supported agents: Codex and Claude, both running locally without an API key.
+- **6.1** Supported agents: OpenCode, Claude and Codex, all running locally without an API key.
 - **6.2** `<leader>aa` toggles a chat window on the right.
-- **6.3** Group chat shortcuts under AI (`<leader>a`). `<leader>a` followed by the agent's letter switches agents: `c` for Claude, `x` for Codex.
-- **6.4** Allow switching the model.
-- **6.5** Allow switching the reasoning effort.
-- **6.6** Render Markdown in the chat output. Use `<leader>al` to switch between the right sidebar and a wide bottom layout for tables that need more room. Refresh the Markdown preview when the chat window is resized.
+- **6.3** Group chat shortcuts under AI (`<leader>a`). `<leader>ap` opens a picker to switch agents.
+- **6.4** `<leader>am` switches the model of the current chat.
+- **6.5** `<leader>ae` switches the thought (reasoning effort) level. `<leader>ao` opens the options modal with all configurable settings of the current chat.
+- **6.6** Render Markdown in the chat output. Refresh the Markdown preview when the chat window is resized.
 - **6.7** The chat window follows the editor's color scheme.
 - **6.8** In the prompt, `Enter` sends the message (insert and normal mode) and `Shift+Enter` inserts a new line.
 - **6.9** Context and session shortcuts:
 
     | Key | Action |
     |---|---|
-    | `<leader>as` | add the selection (visual mode) or the current file to the chat |
-    | `<leader>ad` | add the current line's diagnostics |
-    | `<leader>aD` | add the whole buffer's diagnostics |
     | `<leader>ai` | paste an image |
     | `<leader>an` | new session |
     | `<leader>aS` | pick a session |
     | `<leader>ar` | restore the last session |
     | `<leader>ak` | stop generating |
+    | `<leader>am` | switch the model (6.4) |
+    | `<leader>ao` | open the options modal (6.5) |
+    | `<leader>ap` | switch agents (6.3) |
+    | `<leader>ae` | set the thought level (6.5) |
     | `<leader>aq` | show AI usage limits (7.3) |
 
 ## 7. Status Bar
