@@ -46,8 +46,15 @@ return {
             session.config_options:_show_thought_level_selector()
         end, desc = "Set thought level" },
     },
+    -- The provider and model of the last prompt override the defaults below.
+    config = function(_, opts)
+        require("agentic").setup(require("user.agentic-last").apply(opts))
+    end,
     opts = {
         provider = "opencode-acp",
+        hooks = {
+            on_prompt_submit = function(data) require("user.agentic-last").save(data) end,
+        },
         windows = { position = "right" },
         acp_providers = {
             ["claude-agent-acp"] = {
