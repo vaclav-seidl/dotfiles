@@ -1,32 +1,57 @@
 #!/usr/bin/env bash
-# Feed Wayland clipboard changes into Clipse history.
-#   clipse-watch clipboard  – Ctrl+C clipboard (text) → Clipse history
-#   clipse-watch image      – Ctrl+C clipboard (PNG images) → Clipse history
-#   clipse-watch primary    – select text → sync into the CLIPBOARD
-#   clipse-watch sync-primary – internal: called by wl-paste for each primary change
+# Keep the Wayland PRIMARY and CLIPBOARD selections equal, and record
+# clipboard changes in Clipse history.
+#   clipse-watch clipboard  – CLIPBOARD text -> Clipse history
+#   clipse-watch image      – CLIPBOARD image (PNG) -> Clipse history
+#   clipse-watch primary    – PRIMARY text -> CLIPBOARD (debounced)
+#   clipse-watch sync       – CLIPBOARD text -> PRIMARY
+#   clipse-watch sync-primary   – internal: PRIMARY change handler
+#   clipse-watch sync-clipboard – internal: CLIPBOARD change handler
 set -euo pipefail
+
+# Copy stdin into the CLIPBOARD, but only if it already differs there, so a
+# sync never re-triggers the opposite sync (no ping-pong loop).
+to_clipboard_if_differs() {
+    local tmp; tmp=$(mktemp)
+    cat > "$tmp"
+    if ! wl-paste --type text --no-newline 2>/dev/null | cmp -s - "$tmp"; then
+        wl-copy < "$tmp"
+    fi
+    rm -f "$tmp"
+}
+
+# Copy stdin into the PRIMARY selection, but only if it already differs there.
+to_primary_if_differs() {
+    local tmp; tmp=$(mktemp)
+    cat > "$tmp"
+    if ! wl-paste --primary --type text --no-newline 2>/dev/null | cmp -s - "$tmp"; then
+        wl-copy --primary < "$tmp"
+    fi
+    rm -f "$tmp"
+}
 
 case "${1:-}" in
     clipboard) exec wl-paste --type text --watch clipse --wl-store ;;
     image) exec wl-paste --type image/png --watch clipse --wl-store ;;
     primary) exec wl-paste --primary --type text --watch "$0" sync-primary ;;
+    sync) exec wl-paste --type text --watch "$0" sync-clipboard ;;
     sync-primary)
-        # Apps update the primary selection continuously while text is being
-        # dragged over. Only sync a selection once it has stopped changing.
-        offered=$(mktemp)
-        current=$(mktemp)
+        # Apps update PRIMARY continuously while dragging. Wait until it
+        # settles, then mirror it into the CLIPBOARD so Ctrl+V and "+p see it.
+        offered=$(mktemp); current=$(mktemp)
         trap 'rm -f "$offered" "$current"' EXIT
         cat > "$offered"
         [[ -s "$offered" ]] || exit 0
         sleep "${CLIPSE_PRIMARY_SETTLE:-0.7}"
-        # --no-newline returns the same raw bytes that wl-paste --watch passed in.
         wl-paste --primary --type text --no-newline > "$current" 2>/dev/null || exit 0
         if cmp -s "$offered" "$current"; then
-            # Sync the settled selection into the CLIPBOARD so it can be pasted
-            # with Ctrl+V / "+p / the menu, not just middle-click. The
-            # clipboard watcher records it in Clipse history.
-            wl-copy < "$offered"
+            to_clipboard_if_differs < "$offered"
         fi
         ;;
-    *) echo "usage: clipse-watch clipboard|image|primary" >&2; exit 2 ;;
+    sync-clipboard)
+        # A Ctrl+C / yank sets only the CLIPBOARD; mirror it into PRIMARY so
+        # middle-click sees the same text.
+        to_primary_if_differs
+        ;;
+    *) echo "usage: clipse-watch clipboard|image|primary|sync" >&2; exit 2 ;;
 esac
