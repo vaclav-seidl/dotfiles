@@ -15,7 +15,7 @@ Use GNU Stow to link dotfiles
 - wayle
 - fish
 - git (global ignore file)
-- clipse (clipboard and primary selection history, via systemd user services)
+- clipse (clipboard history, via systemd user services; primary selection is synced into the clipboard so it can be pasted with Ctrl+V or `"+p`)
 
 ## Includes scripts
 

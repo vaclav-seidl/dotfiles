@@ -19,18 +19,9 @@ vim.opt.fillchars:append({ fold = " " })
 vim.o.linebreak = true   -- wrap long lines at word boundaries
 vim.o.breakindent = true -- keep indentation on wrapped lines
 
-vim.api.nvim_create_autocmd("TextYankPost", {
-    group = vim.api.nvim_create_augroup("ClipboardYank", { clear = true }),
-    desc = "Send plain yanks to the system clipboard history",
-    callback = function()
-        local event = vim.v.event
-        if event.operator == "y" and (event.regname == "" or event.regname == '"')
-            and not vim.tbl_contains(vim.opt.clipboard:get(), "unnamedplus")
-            and vim.fn.has("clipboard") == 1 then
-            vim.fn.setreg("+", event.regcontents, event.regtype)
-        end
-    end,
-})
+-- Every yank/delete goes to both the primary and system clipboard, so paste
+-- works the same with middle-click, Ctrl+V, and "+p (SPEC 2.15).
+vim.o.clipboard = "unnamed,unnamedplus"
 
 -- Reload files changed outside Neovim (e.g. by LLM agents)
 vim.o.autoread = true
