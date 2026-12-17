@@ -317,6 +317,32 @@ window-rule {
     open-floating true
 }
 
+// rainfrog DB client: color the window border by environment so prod is never
+// mistaken for dev/test. rainfrog sets the terminal title to rainfrog(<name>);
+// niri re-evaluates title rules when the title changes, so the border follows
+// the connected database live. The focus ring is off there: its green would read
+// as dev next to a prod border. A dimmer border marks an unfocused window.
+window-rule {
+    match title=r#"^rainfrog\(prod-"#
+    focus-ring { off; }
+    border {
+        on
+        width 4
+        active-color "#e78284" // Catppuccin Frappé red
+        inactive-color "#8b5b65" // red at 50% over Frappé base: unfocused
+    }
+}
+window-rule {
+    match title=r#"^rainfrog\(dev-"#
+    focus-ring { off; }
+    border {
+        on
+        width 4
+        active-color "#a6d189" // Catppuccin Frappé green
+        inactive-color "#6b8267" // green at 50% over Frappé base: unfocused
+    }
+}
+
 // SOOS (Wine): main window is fixed-size, so niri floats it by default.
 // Dialogs have other titles and still float.
 window-rule {
