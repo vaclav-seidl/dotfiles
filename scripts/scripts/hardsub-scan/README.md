@@ -27,4 +27,8 @@ Output goes to `results/<show>/<season>/` (git-ignored; change with `-o`):
 Hand edits in `status.json` survive rescans: `"skip": true`,
 `"start_s": 900`, `"manual_verdict": "Y"` or `"N"`, `"note": "..."`.
 
+`--quick` stops OCR on a file as soon as it is clearly flagged: much
+faster when most files have hardsubs. Their Subs % shows as a lower
+bound (`>=`) and their captured lines cover only the frames read.
+
 Full options: `./hardsub-scan.py --help`

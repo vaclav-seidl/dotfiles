@@ -48,6 +48,7 @@ import argparse
 import html
 import importlib.util
 import json
+import math
 import multiprocessing
 import os
 import queue
@@ -76,7 +77,7 @@ DEFAULT_RESULTS = Path(__file__).resolve().parent / "results"
 # Fields the script owns in status.json; anything else is the user's and is kept.
 SCRIPT_FIELDS = ("verdict", "pct", "hits", "samples", "duration_s",
                  "resolution", "bitrate",
-                 "screen", "shot_at", "texts", "error", "secs", "ts")
+                 "screen", "shot_at", "texts", "quick", "error", "secs", "ts")
 
 # Catppuccin Frappé; colour only marks what needs a look (Y) or failed (ERR).
 GREEN, RED, BLUE = "#a6d189", "#e78284", "#8caaee"
@@ -109,12 +110,16 @@ _ocr = None
 _events = None
 
 
-def _init_worker(events):
-    """Load the OCR model once per worker process; keep the progress queue."""
+def _init_worker(events, threads):
+    """Load the OCR model once per worker process; keep the progress queue.
+
+    onnxruntime defaults to one thread per core in every process, so N workers
+    would run N x cores threads and spend their time preempting each other.
+    """
     global _ocr, _events
     from rapidocr_onnxruntime import RapidOCR
     _events = events
-    _ocr = RapidOCR()
+    _ocr = RapidOCR(intra_op_num_threads=threads, inter_op_num_threads=1)
 
 
 def _emit(rel, stage, done, total):
@@ -124,7 +129,8 @@ def _emit(rel, stage, done, total):
 
 def _ocr_lines(path, min_chars, min_conf):
     """Return the readable text lines in a frame image."""
-    result, _ = _ocr(str(path))
+    # use_cls detects upside-down text; subtitles never are
+    result, _ = _ocr(str(path), use_cls=False)
     if not result:
         return []
     return [
@@ -209,6 +215,10 @@ def _analyze(task):
         sampled = sorted(frames.glob("*.jpg"))
         n = len(sampled)
         hits = 0
+        # with --quick, stop once this many hits make the verdict Y whatever
+        # the remaining frames hold
+        enough = math.ceil(task["threshold"] * n) if task["quick"] else None
+        stopped = False
         best_frame, best_lines, best_idx = None, 0, -1
         texts, seen = [], set()
         for i, frame in enumerate(sampled):
@@ -225,6 +235,9 @@ def _analyze(task):
                     texts.append([t, line])
             if len(lines) > best_lines:
                 best_frame, best_lines, best_idx = frame, len(lines), i
+            if enough and hits >= enough and i + 1 < n:
+                stopped = True
+                break
 
         screen, shot_at = "", ""
         if best_frame is not None:
@@ -239,14 +252,14 @@ def _analyze(task):
             "duration_s": round(duration, 1) if duration else "",
             "resolution": resolution, "bitrate": bitrate,
             "screen": screen, "shot_at": shot_at, "error": "",
-            "texts": texts,
+            "texts": texts, "quick": stopped,
             "secs": round(time.time() - t0, 1),
         }
     except Exception as exc:  # keep the batch going
         return {
             "rel": rel, "verdict": "ERR", "pct": "", "hits": "",
             "samples": "", "duration_s": "", "resolution": "", "bitrate": "",
-            "screen": "", "shot_at": "", "texts": [],
+            "screen": "", "shot_at": "", "texts": [], "quick": False,
             "error": str(exc)[:200], "secs": round(time.time() - t0, 1),
         }
     finally:
@@ -458,6 +471,7 @@ const P = [
   ["start", has(PARAMS.start_s) && fmtTs(PARAMS.start_s)],
   ["end margin", has(PARAMS.end_margin) && fmtTs(PARAMS.end_margin)],
   ["min conf", PARAMS.min_conf],
+  ["quick", PARAMS.quick && "on"],
   ["scanned", PARAMS.scanned && PARAMS.scanned.replace("T", " ")],
 ];
 $("params").innerHTML = P.filter(p => has(p[1]) && p[1] !== false)
@@ -474,7 +488,7 @@ function rowHtml(r, thr){
   if (has(r.bitrate)) info.push(fmtBr(r.bitrate));
   if (texts.length) info.push(`<span class="toggle">${open ? "hide" : "show"} ${texts.length} lines</span>`);
   const pct = typeof r.pct === "number"
-    ? `<div class="pct"><span>${(r.pct*100).toFixed(1)}%</span><i style="--w:${Math.min(r.pct*100, 100)}%"></i></div>` : "";
+    ? `<div class="pct"><span>${r.quick ? "&ge;" : ""}${(r.pct*100).toFixed(1)}%</span><i style="--w:${Math.min(r.pct*100, 100)}%"></i></div>` : "";
   const shot = r.screen
     ? `<button class="shot" data-img="images/${esc(r.screen)}" data-f="${f}" data-t="${r.shot_at}">` +
       `<img loading="lazy" src="images/${esc(r.screen)}" alt=""></button>` +
@@ -628,7 +642,8 @@ def _result_line(row):
         line.append(f"{row['rel']}  ")
         line.append(row["error"], style=RED)
         return line
-    line.append(f"{row['pct'] * 100:5.1f}%  ")
+    mark = ">=" if row.get("quick") else "  "
+    line.append(f"{mark}{row['pct'] * 100:5.1f}%  ")
     line.append(f"{row['hits']:>3}/{row['samples']:<4}{_clock(row['secs']):>7}  ",
                 style=SUBTEXT)
     line.append(row["rel"])
@@ -668,7 +683,7 @@ def _summary_table(files):
         pct = rec.get("pct")
         table.add_row(
             rel, Text(v, style=_verdict_style(v)),
-            f"{pct * 100:.1f}%" if isinstance(pct, (int, float)) else "",
+            (">=" if rec.get("quick") else "") + f"{pct * 100:.1f}%" if isinstance(pct, (int, float)) else "",
             str(rec.get("hits", "")), str(rec.get("samples", "")),
             _clock(rec["secs"]) if isinstance(rec.get("secs"), (int, float)) else "",
         )
@@ -705,8 +720,9 @@ def _run_pool(tasks, args, status, status_path):
     t_start = time.time()
 
     events = multiprocessing.Queue()
+    threads = max(1, (os.cpu_count() or 1) // args.workers)
     with multiprocessing.Pool(args.workers, initializer=_init_worker,
-                              initargs=(events,)) as pool, \
+                              initargs=(events, threads)) as pool, \
             Live(Group(overall, files), console=console, refresh_per_second=8):
         pending = [pool.apply_async(_analyze, (t,)) for t in tasks]
         while pending:
@@ -758,7 +774,7 @@ def _scan_root(root, args, results_root):
         "interval": args.interval, "bottom_frac": args.bottom_frac,
         "threshold": args.threshold, "min_chars": args.min_chars,
         "min_conf": args.min_conf, "start_s": args.start_s,
-        "end_margin": args.end_margin,
+        "end_margin": args.end_margin, "quick": args.quick,
         "scanned": datetime.now().isoformat(timespec="seconds"),
     }
 
@@ -781,7 +797,6 @@ def _scan_root(root, args, results_root):
         style=SUBTEXT)
 
     if todo:
-        os.environ.setdefault("OMP_NUM_THREADS", "4")
         # Local video copies live here. A killed run (terminal closed, kill,
         # Ctrl+C that stopped the workers mid-copy) leaves them behind, so
         # start every scan from an empty scratch dir.
@@ -800,6 +815,7 @@ def _scan_root(root, args, results_root):
                 "screens_dir": str(images_dir), "screen_rel": rel + ".jpg",
                 "start_s": rec.get("start_s", args.start_s),
                 "end_margin": args.end_margin,
+                "threshold": args.threshold, "quick": args.quick,
             })
         try:
             _run_pool(tasks, args, status, status_path)
@@ -854,6 +870,10 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--force", action="store_true",
                     help="rescan files already present in status.json")
+    ap.add_argument("--quick", action="store_true",
+                    help="stop OCR on a file once enough frames have text to "
+                         "flag it; its Subs %% is then a lower bound and its "
+                         "captured lines cover only the frames read")
     ap.add_argument("--limit", type=int, default=0,
                     help="scan only the first N files (smoke tests)")
     args = ap.parse_args()
