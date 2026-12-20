@@ -60,6 +60,7 @@ return {
     mason = { "codelldb" },              -- extra Mason packages
     -- mason_registries = { "github:owner/mason-registry" },
     -- filetype = { extension = { mk = "make" } }, -- vim.filetype.add rules
+    -- formatters = { c = { "clang-format" } }, -- conform.nvim, <leader>cf; else the LSP formats
     lsp = {
         clangd = { mason = "clangd" },   -- plus config = {…} or a function returning it,
                                          -- and plugin = "name" when a plugin provides it

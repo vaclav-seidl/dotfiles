@@ -1,5 +1,5 @@
 -- Language tooling, collected from the project modes (lua/user/modes/<id>.lua: lsp, mason,
--- mason_registries, parsers, filetypes, filetype) plus the editor's own languages below.
+-- mason_registries, parsers, filetypes, filetype, formatters) plus the editor's own languages below.
 -- Servers are enabled everywhere, not only in their mode's projects.
 
 -- Editor languages, not project modes: this configuration's Lua, and Markdown documents.
@@ -10,13 +10,15 @@ local editor = {
             config = { settings = { Lua = { runtime = { version = "LuaJIT" }, hint = { enable = true } } } },
         },
     },
-    mason = { "tree-sitter-cli" },
+    mason = { "tree-sitter-cli", "prettier" },
+    formatters = { markdown = { "prettier" } }, -- conform.nvim formatters by filetype
     parsers = { "regex" }, -- Snacks picker highlights regex patterns
     filetypes = { "lua", "markdown" },
 }
 
 local servers, tools, parsers, filetypes = {}, {}, {}, {}
 local registries, plugins, filetype_rules = { "github:mason-org/mason-registry" }, {}, {}
+local formatters = {}
 for _, source in ipairs(vim.list_extend({ editor }, require("user.project-mode").all())) do
     for name, server in pairs(source.lsp or {}) do
         servers[name] = server
@@ -28,6 +30,7 @@ for _, source in ipairs(vim.list_extend({ editor }, require("user.project-mode")
     vim.list_extend(filetypes, source.filetypes or {})
     vim.list_extend(registries, source.mason_registries or {})
     if source.filetype then filetype_rules[#filetype_rules + 1] = source.filetype end
+    for filetype, names in pairs(source.formatters or {}) do formatters[filetype] = names end
 end
 -- Modes may share a tool (codelldb); keep each once.
 local function unique(list)
@@ -118,7 +121,6 @@ return {
                         { "grc", function() Snacks.picker.lsp_incoming_calls() end, "Callers (incoming calls)" },
                         { "grC", function() Snacks.picker.lsp_outgoing_calls() end, "Callees (outgoing calls)" },
                         { "<leader>ca", vim.lsp.buf.code_action, "Apply fix / code action" },
-                        { "<leader>cf", function() vim.lsp.buf.format({ bufnr = buf, async = true }) end, "Format buffer" },
                     }
                     for _, mapping in ipairs(mappings) do
                         vim.keymap.set("n", mapping[1], mapping[2], { buffer = buf, desc = mapping[3] })
@@ -160,6 +162,19 @@ return {
                 end,
             }):map("<leader>uh")
         end,
+    },
+    {
+        -- On demand only, never on save (SPEC 3.3.8). Filetypes without a declared
+        -- formatter use the language server's formatting.
+        "stevearc/conform.nvim",
+        cmd = "ConformInfo",
+        keys = {
+            -- conform reports a missing formatter or a failed run itself.
+            { "<leader>cf", function()
+                require("conform").format({ async = true, lsp_format = "fallback" })
+            end, desc = "Format buffer" },
+        },
+        opts = { formatters_by_ft = formatters },
     },
     {
         "saghen/blink.cmp",

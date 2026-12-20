@@ -139,7 +139,7 @@
     - **3.3.5** `K` shows documentation for the symbol under the cursor in a rounded popup of at most 100×30. Pressing `K` again or `Esc` closes it without entering it, and moving the cursor or typing also closes it. `Ctrl+W w` enters the popup to scroll. When no popup is open, `Esc` clears search highlighting.
     - **3.3.6** Rename a symbol across the project (`grn`).
     - **3.3.7** Show diagnostic messages under the affected line, wrapped to fit the editor window. Keep severity colors. Put no sign letters in the gutter, which belongs to Git (4.2); instead, the affected line's number takes the severity color, so line numbers are on by default (`<leader>ul` hides them). Do not underline the affected code.
-    - **3.3.8** `<leader>cf` formats the current buffer on demand. Do not format on save.
+    - **3.3.8** `<leader>cf` formats the current buffer on demand with `conform.nvim`: the formatters a mode (or the editor languages) declares for the filetype, otherwise the language server. Markdown uses `prettier`. Do not format on save.
     - **3.3.9** Show inlay hints (parameter names and inferred types) where the language server supports them. `<leader>uh` toggles them for all buffers.
     - **3.3.10** `<leader>ca` (or the built-in `gra`) applies code actions and fixes offered by the language server, such as clangd's "fix available" diagnostics.
 - **3.4** Qt: C++ navigation resolves Qt headers; QML navigation resolves the project's own QML modules.
@@ -247,7 +247,7 @@
   Escape `%` so the statusline never fails to render.
 
 ## 8. Tools
-- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.icons`, `mini.pairs`, `todo-comments.nvim`, `grug-far.nvim`, `gitsigns.nvim`.
+- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `conform.nvim`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.icons`, `mini.pairs`, `todo-comments.nvim`, `grug-far.nvim`, `gitsigns.nvim`.
 - **8.2** C++: `clangd`, `codelldb`.
 - **8.3** QML: `qmlls`.
 - **8.4** CMake: `neocmakelsp`. Its global settings live in `~/.config/neocmakelsp/config.toml`, tracked in these dotfiles; a project's `.neocmake.toml` overrides them. Raise `line_max_words` to effectively disable the line-length lint (C0301).
@@ -352,7 +352,6 @@
 ## 10. Planned
 Not implemented yet, in suggested order:
 - **10.0** Python: choose the interpreter or virtual environment with `<leader>cpc` (today the project's `.venv`, or Poetry's environment, is used).
-- **10.3** Formatters per language (`conform.nvim`), still on demand only, per 3.3.8.
 - **10.4** A test explorer with per-test results and running or debugging a single test from the gutter (`neotest`).
 - **10.5** Saved run configurations per target: arguments, and for modes other than CMake (which has 3.8.7 and 3.8.8), environment and working directory.
 - **10.6** Debugger polish: conditional breakpoints and logpoints, breakpoints kept across restarts, inline variable values.
