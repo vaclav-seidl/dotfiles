@@ -388,7 +388,7 @@ binds {
     Mod+Z hotkey-overlay-title="Run a Magnifier: woomer" { spawn-sh "~/scripts/woomer.sh"; }
     Mod+V hotkey-overlay-title="Run a Clipboard manager: " { spawn-sh "kitty --title=clipse -e clipse"; }
     Mod+N hotkey-overlay-title="Search in notes" { spawn-sh "fd --type f -e md . $HOME/documents/notes | rofi -keep-right -dmenu -i -p Notes | xargs -I {} kitty -e nvim {}"; }
-    Mod+Slash hotkey-overlay-title="Emoji picker" { spawn-sh "rofi -modi emoji -show emoji"; }
+    Mod+Period hotkey-overlay-title="Emoji picker" { spawn-sh "rofi -modi emoji -show emoji"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Example volume keys mappings for PipeWire & WirePlumber.
@@ -539,8 +539,6 @@ binds {
 
     // Consume one window from the right to the bottom of the focused column.
     Mod+Comma  { consume-window-into-column; }
-    // Expel the bottom window from the focused column to the right.
-    Mod+Period { expel-window-from-column; }
 
     Mod+Ctrl+Shift+R { switch-preset-window-height; }
     Mod+Ctrl+R { reset-window-height; }
