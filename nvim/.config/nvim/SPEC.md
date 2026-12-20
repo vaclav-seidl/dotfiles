@@ -117,6 +117,7 @@
 
 - **2.21** `<leader>fR` searches and replaces text across the project with `grug-far.nvim`, rooted at the project. It starts with the word under the cursor, or the selection in visual mode. Every match shows as a change before anything is written; apply all of them or only some. `q` closes it.
 - **2.22** `<leader>to` toggles a symbol outline of the current file in a right sidebar, under Tools: functions, types and their members as a tree, from the language server (a Snacks symbols picker, no extra plugin). `Enter` jumps to a symbol and keeps the outline open; it stays open when the cursor leaves it. It does not follow edits; toggle it again to refresh.
+- **2.23** `<leader>te` opens the `yazi` file manager in a floating window at the current file, and `<leader>tE` at the project root, under Tools (`yazi.nvim`, with the user's yazi configuration). Opening a file in yazi edits it in Neovim. It does not replace netrw or open for directories.
 
 ## 3. Language Support
 - **3.1** Supported languages: C++, C#, Rust, TypeScript, Python, QML, CMake, Lua.
@@ -247,7 +248,7 @@
   Escape `%` so the statusline never fails to render.
 
 ## 8. Tools
-- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `conform.nvim`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.icons`, `mini.pairs`, `todo-comments.nvim`, `grug-far.nvim`, `gitsigns.nvim`.
+- **8.1** Plugins: `snacks.nvim`, `which-key.nvim`, `lualine.nvim`, `mason.nvim`, `mason-tool-installer.nvim`, `nvim-lspconfig`, `conform.nvim`, `nvim-treesitter`, `nvim-dap`, `nvim-dap-view`, `roslyn.nvim`, `cmake-tools.nvim`, `overseer.nvim`, `blink.cmp`, `agentic.nvim`, `markview.nvim`, `mini.icons`, `mini.pairs`, `todo-comments.nvim`, `grug-far.nvim`, `gitsigns.nvim`, `yazi.nvim`.
 - **8.2** C++: `clangd`, `codelldb`.
 - **8.3** QML: `qmlls`.
 - **8.4** CMake: `neocmakelsp`. Its global settings live in `~/.config/neocmakelsp/config.toml`, tracked in these dotfiles; a project's `.neocmake.toml` overrides them. Raise `line_max_words` to effectively disable the line-length lint (C0301).
