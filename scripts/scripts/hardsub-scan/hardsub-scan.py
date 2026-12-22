@@ -186,16 +186,33 @@ def _extract(task, local, frames, duration):
         cmd += ["-t", str(span)]
     cmd += ["-vf", vf, "-q:v", "3", "-threads", "4", str(frames / "%06d.jpg")]
 
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True)
-    for line in proc.stdout:
-        key, _, value = line.strip().partition("=")
-        if key == "out_time_us" and value.isdigit():
-            t = int(value) / 1e6
-            _emit(task["rel"], "extract", min(t, span) if span else t, span)
-    err = proc.stderr.read().strip()
-    if proc.wait():
-        raise RuntimeError(f"ffmpeg: {err[:200]}")
+    # stderr goes to a file, not a pipe: a corrupt video makes ffmpeg log
+    # hundreds of KB of decode errors, which fills a pipe nobody reads while
+    # we read stdout, and both processes then wait on each other forever.
+    log = frames.parent / "ffmpeg.log"
+    with open(log, "w+b") as errf:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errf,
+                                text=True)
+        for line in proc.stdout:
+            key, _, value = line.strip().partition("=")
+            if key == "out_time_us" and value.isdigit():
+                t = int(value) / 1e6
+                _emit(task["rel"], "extract", min(t, span) if span else t, span)
+        if proc.wait():
+            raise RuntimeError(f"ffmpeg exit {proc.returncode}: "
+                               f"{_last_line(errf)}")
+
+
+def _last_line(f):
+    """Last non-empty line of an open binary file, reading only its tail.
+
+    ffmpeg puts the reason it gave up last (e.g. "Decode error rate ...
+    exceeds maximum"), after possibly thousands of per-packet errors.
+    """
+    f.seek(0, os.SEEK_END)
+    f.seek(max(0, f.tell() - 4096))
+    lines = f.read().decode(errors="replace").strip().splitlines()
+    return lines[-1][:200] if lines else "no error output"
 
 
 def _analyze(task):
